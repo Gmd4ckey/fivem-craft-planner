@@ -1,0 +1,65 @@
+'use strict';
+const CraftCore = (() => {
+  const pages = [
+    {id:'weapon',name:'武器クラフト',group:'craft',symbol:'⚒'},
+    {id:'sewing',name:'手芸クラフト',group:'craft',symbol:'✂'},
+    {id:'chemical',name:'化学クラフト',group:'craft',symbol:'⚗'},
+    {id:'drug',name:'薬物',group:'drug',symbol:'◇'}
+  ];
+  const defaultMaterials = ['ピストルボディ','SMGボディ','ライフルボディ','ストックパーツ','トリガーパーツ','スチール','ゴム','鉄くず','鉄','アルミニウム','プラスチック','ガラス','銅','布','ウール','カーボン','エレクトロニックキット','サーマイト','クリプトスティック','ロックピック','シルバーインゴット','Trojan USB','C4爆薬','ガンパウダー','動物の皮','ドリル','高度な復号化ツール','高度なドリル','木炭','硫黄'];
+  const isRecord = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const count = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000;
+  const name = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 100;
+  const own = (obj,key) => Object.hasOwn(obj,key) ? obj[key] : 0;
+  const page = id => pages.find(p=>p.id===id);
+  const group = id => page(id)?.group || 'craft';
+  function empty() {return {version:2,recipes:[],materials:{craft:[...defaultMaterials],drug:[]},plan:{},stock:{craft:{},drug:{}}};}
+  function normalize(raw) {
+    if (!isRecord(raw) || !Array.isArray(raw.recipes) || raw.recipes.length>1000 || !isRecord(raw.plan) || !isRecord(raw.stock)) throw Error('データの形式が正しくありません');
+    const legacy = raw.version === undefined || raw.version === 1;
+    if (!legacy && raw.version !== 2) throw Error('このデータのバージョンには対応していません');
+    const out=empty(), ids=new Set();
+    for (const r of raw.recipes) {
+      if (legacy && r && ((r.id==='sample-kit' && r.name==='修理キット（サンプル）') || (r.id==='sample-parts' && r.name==='機械部品（サンプル）'))) continue;
+      if (!isRecord(r)||typeof r.id!=='string'||!r.id||r.id.length>150||ids.has(r.id)||!name(r.name)||!count(r.yield)||!Array.isArray(r.ingredients)||!r.ingredients.length||r.ingredients.length>200) throw Error('完成品・レシピを確認してください');
+      const category=legacy?'weapon':r.category;
+      if (!page(category)) throw Error('レシピの登録先ページが不明です');
+      const ingredients=r.ingredients.map(i=>{if(!isRecord(i)||!name(i.name)||!count(i.qty))throw Error('素材名・必要数を確認してください');return {name:i.name.trim(),qty:i.qty};});
+      if(new Set(ingredients.map(i=>i.name)).size!==ingredients.length)throw Error('同じ素材は1行にまとめてください');
+      const optional=(key,label,integer=true)=>{const v=r[key];if(v===undefined||v===null||v==='')return null;if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000000000||(integer&&!Number.isSafeInteger(v))||(!integer&&Math.abs(v*100-Math.round(v*100))>0.00001))throw Error(label+'を確認してください');return v;};
+      const minSkill=optional('minSkill','必要熟練度'),labor=optional('labor','労力'),price=optional('price','価格',false);
+      const image=r.image||null;
+      if(image!==null&&(typeof image!=='string'||!(/^\/images\/[a-f0-9]{64}$/.test(image)||/^storage:[a-f0-9]{64}\.(png|jpg|webp)$/.test(image)||(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)&&image.length<=132000))))throw Error('画像の形式・サイズを確認してください');
+      ids.add(r.id);out.recipes.push({id:r.id,category,name:r.name.trim(),yield:r.yield,ingredients,minSkill,labor,price,image});
+    }
+    if (!legacy) {
+      if (!isRecord(raw.materials)) throw Error('素材リストがありません');
+      for (const g of ['craft','drug']) {
+        if(!Array.isArray(raw.materials[g])||raw.materials[g].length>2000||raw.materials[g].some(n=>!name(n)))throw Error('素材リストを確認してください');
+        out.materials[g]=[...new Set(raw.materials[g].map(n=>n.trim()))];
+      }
+    }
+    for (const r of out.recipes) for (const i of r.ingredients) if(!out.materials[group(r.category)].includes(i.name))out.materials[group(r.category)].push(i.name);
+    for (const [id,n] of Object.entries(raw.plan)) {if(!Number.isSafeInteger(n)||n<0||n>1000000)throw Error('作成希望数を確認してください');if(ids.has(id)&&n)out.plan={...out.plan,[id]:n};}
+    for (const g of ['craft','drug']) {
+      const stock=legacy?(g==='craft'?raw.stock:{}):raw.stock[g];
+      if(!isRecord(stock))throw Error('所持数の形式が正しくありません');
+      const entries=Object.entries(stock);
+      if(entries.length>4000)throw Error('所持素材が多すぎます');
+      for(const [n,q] of entries){if(!name(n)||!Number.isSafeInteger(q)||q<0||q>1000000000)throw Error('素材の所持数を確認してください');out.stock[g]={...out.stock[g],[n.trim()]:q};}
+    }
+    return out;
+  }
+  function recipesFor(state,category) {return state.recipes.filter(r=>r.category===category);}
+  function calculate(state,category) {
+    const totals=new Map();
+    for(const r of recipesFor(state,category)) {
+      const qty=own(state.plan,r.id);if(!qty)continue;
+      const batches=Math.ceil(qty/r.yield);
+      for(const i of r.ingredients)totals.set(i.name,(totals.get(i.name)||0)+i.qty*batches);
+    }
+    return [...totals].sort((a,b)=>a[0].localeCompare(b[0],'ja'));
+  }
+  return {pages,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports=CraftCore;
