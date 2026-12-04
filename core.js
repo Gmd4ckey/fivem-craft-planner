@@ -6,7 +6,14 @@ const CraftCore = (() => {
     {id:'chemical',name:'化学クラフト',group:'craft',symbol:'⚗'},
     {id:'drug',name:'薬物',group:'drug',symbol:'◇'}
   ];
-  const defaultMaterials = ['ピストルボディ','SMGボディ','ライフルボディ','ストックパーツ','トリガーパーツ','スチール','ゴム','鉄くず','鉄','アルミニウム','プラスチック','ガラス','銅','布','ウール','カーボン','エレクトロニックキット','サーマイト','クリプトスティック','ロックピック','シルバーインゴット','Trojan USB','C4爆薬','ガンパウダー','動物の皮','ドリル','高度な復号化ツール','高度なドリル','木炭','硫黄'];
+  const defaultMaterials = ['ピストルボディ','SMGボディ','ライフルボディ','ストックパーツ','トリガーパーツ','スティール','ゴム','鉄くず','鉄','アルミニウム','プラスチック','ガラス','銅','布','ウール','カーボン','エレクトロニックキット','サーマイト','クリプトスティック','ロックピック','シルバーインゴット','Trojan USB','C4爆薬','ガンパウダー','動物の皮','ドリル','高度な復号化ツール','高度なドリル','木炭','硫黄'];
+  const sewingGroups = [{id:'crime',name:'犯罪道具'},{id:'attachment',name:'アタッチメント'}];
+  const attachmentNames = new Set(['SMG 拡張マガジン','グリップ','コンペンセイター','サプレッサー','スモール スコープ','タクティカルサプレッサー','ピストル 拡張マガジン','フラッシュライト','ヘビーバレル','マシンガン 拡張マガジン','ライフル 拡張マガジン']);
+  const sewingGroupOf = recipe => recipe.sewingGroup || (attachmentNames.has(recipe.name.trim())?'attachment':'crime');
+  function route(hash) {
+    const [id,subgroup]=hash.replace(/^#/,'').split('/');
+    return {category:page(id)?id:'weapon',sewingGroup:id==='sewing'&&subgroup==='attachment'?'attachment':'crime'};
+  }
   const isRecord = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   const count = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000;
   const name = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 100;
@@ -24,13 +31,14 @@ const CraftCore = (() => {
       if (!isRecord(r)||typeof r.id!=='string'||!r.id||r.id.length>150||ids.has(r.id)||!name(r.name)||!count(r.yield)||!Array.isArray(r.ingredients)||!r.ingredients.length||r.ingredients.length>200) throw Error('完成品・レシピを確認してください');
       const category=legacy?'weapon':r.category;
       if (!page(category)) throw Error('レシピの登録先ページが不明です');
+      if(r.sewingGroup!==undefined&&(category!=='sewing'||!sewingGroups.some(g=>g.id===r.sewingGroup)))throw Error('手芸クラフトの分類を確認してください');
       const ingredients=r.ingredients.map(i=>{if(!isRecord(i)||!name(i.name)||!count(i.qty))throw Error('素材名・必要数を確認してください');return {name:i.name.trim(),qty:i.qty};});
       if(new Set(ingredients.map(i=>i.name)).size!==ingredients.length)throw Error('同じ素材は1行にまとめてください');
       const optional=(key,label,integer=true)=>{const v=r[key];if(v===undefined||v===null||v==='')return null;if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000000000||(integer&&!Number.isSafeInteger(v))||(!integer&&Math.abs(v*100-Math.round(v*100))>0.00001))throw Error(label+'を確認してください');return v;};
       const minSkill=optional('minSkill','必要熟練度'),labor=optional('labor','労力'),price=optional('price','価格',false);
       const image=r.image||null;
       if(image!==null&&(typeof image!=='string'||!(/^\/images\/[a-f0-9]{64}$/.test(image)||/^storage:[a-f0-9]{64}\.(png|jpg|webp)$/.test(image)||(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)&&image.length<=132000))))throw Error('画像の形式・サイズを確認してください');
-      ids.add(r.id);out.recipes.push({id:r.id,category,name:r.name.trim(),yield:r.yield,ingredients,minSkill,labor,price,image});
+      ids.add(r.id);out.recipes.push({id:r.id,category,...(category==='sewing'?{sewingGroup:sewingGroupOf(r)}:{}),name:r.name.trim(),yield:r.yield,ingredients,minSkill,labor,price,image});
     }
     if (!legacy) {
       if (!isRecord(raw.materials)) throw Error('素材リストがありません');
@@ -50,7 +58,7 @@ const CraftCore = (() => {
     }
     return out;
   }
-  function recipesFor(state,category) {return state.recipes.filter(r=>r.category===category);}
+  function recipesFor(state,category,subgroup=null) {return state.recipes.filter(r=>r.category===category&&(category!=='sewing'||!subgroup||sewingGroupOf(r)===subgroup));}
   function calculate(state,category) {
     const totals=new Map();
     for(const r of recipesFor(state,category)) {
@@ -60,6 +68,6 @@ const CraftCore = (() => {
     }
     return [...totals].sort((a,b)=>a[0].localeCompare(b[0],'ja'));
   }
-  return {pages,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
+  return {pages,sewingGroups,sewingGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports=CraftCore;

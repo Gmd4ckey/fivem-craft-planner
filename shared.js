@@ -1,6 +1,6 @@
 'use strict';
 window.CraftShare=(()=>{
-  const $=s=>document.querySelector(s),href=page=>'#'+page,page=()=>location.hash.slice(1)||'weapon';
+  const $=s=>document.querySelector(s),href=(page,subgroup)=>'#'+page+(page==='sewing'&&subgroup==='attachment'?'/attachment':''),page=()=>CraftCore.route(location.hash).category;
   let ready=false,busy=false,failure=false,conflict=false,revision=0,baseline='',pending=null;
   const catalog=state=>({recipes:state.recipes,materials:state.materials});
   function fingerprint(value){return JSON.stringify(CraftCore.normalize({version:2,recipes:value.recipes,materials:value.materials,plan:{},stock:{craft:{},drug:{}}}));}
@@ -39,7 +39,7 @@ window.CraftShare=(()=>{
   function toDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});}
   window.addEventListener('DOMContentLoaded',async()=>{
     await window.CraftApp.ready;
-    $('#share-link').onclick=()=>{$('#share-url').value=new URL('./',location.href).href+href(page());$('#link-dialog').showModal();};
+    $('#share-link').onclick=()=>{$('#share-url').value=new URL('./',location.href).href+href(page(),CraftCore.route(location.hash).sewingGroup);$('#link-dialog').showModal();};
     $('#close-link').onclick=()=>$('#link-dialog').close();
     $('#copy-link').onclick=async()=>{try{await navigator.clipboard.writeText($('#share-url').value);$('#link-copy-status').textContent='URLをコピーしました';}catch(e){$('#share-url').focus();$('#share-url').select();$('#link-copy-status').textContent='URLを選択しました。Ctrl+Cでコピーできます。';}};
     $('#sync-retry').onclick=()=>pending?flush():load();$('#sync-reload').onclick=()=>load(true);
