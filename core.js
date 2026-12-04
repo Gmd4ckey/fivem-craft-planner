@@ -4,9 +4,9 @@ const CraftCore = (() => {
     {id:'weapon',name:'武器クラフト',group:'craft',symbol:'⚒'},
     {id:'sewing',name:'手芸クラフト',group:'craft',symbol:'✂'},
     {id:'chemical',name:'化学クラフト',group:'craft',symbol:'⚗'},
+    {id:'drug',name:'薬物',group:'drug',symbol:'◇'},
     {id:'gang_weapon',name:'ギャング武器クラフト',group:'craft',symbol:'⚒'},
-    {id:'gang_sewing',name:'ギャング手芸クラフト',group:'craft',symbol:'✂'},
-    {id:'drug',name:'薬物',group:'drug',symbol:'◇'}
+    {id:'gang_sewing',name:'ギャング手芸クラフト',group:'craft',symbol:'✂'}
   ];
   const isWeaponCategory = id => id==='weapon'||id==='gang_weapon';
   const isSewingCategory = id => id==='sewing'||id==='gang_sewing';
