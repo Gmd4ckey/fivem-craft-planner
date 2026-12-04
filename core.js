@@ -10,9 +10,16 @@ const CraftCore = (() => {
   const sewingGroups = [{id:'crime',name:'犯罪道具'},{id:'attachment',name:'アタッチメント'}];
   const attachmentNames = new Set(['SMG 拡張マガジン','グリップ','コンペンセイター','サプレッサー','スモール スコープ','タクティカルサプレッサー','ピストル 拡張マガジン','フラッシュライト','ヘビーバレル','マシンガン 拡張マガジン','ライフル 拡張マガジン']);
   const sewingGroupOf = recipe => recipe.sewingGroup || (attachmentNames.has(recipe.name.trim())?'attachment':'crime');
+  const weaponGroups = [{id:'melee',name:'近接武器'},{id:'pistol',name:'ピストル'},{id:'smg',name:'SMG'},{id:'assault',name:'アサルトライフル'}];
+  const weaponDefaults = new Map([
+    ...['SNS Pistol','Pistol','Revolver','Double Action Revolver','Heavy Pistol'].map(name=>[name,'pistol']),
+    ...['SMG','Combat PDW','Micro SMG'].map(name=>[name,'smg']),
+    ...['Assault Rifle','Carbine Rifle','Bullpup Rifle','Carbine Rifle MK2','Bullpup Rifle MK2'].map(name=>[name,'assault'])
+  ]);
+  const weaponGroupOf = recipe => recipe.weaponGroup || weaponDefaults.get(recipe.name.trim()) || 'melee';
   function route(hash) {
     const [id,subgroup]=hash.replace(/^#/,'').split('/');
-    return {category:page(id)?id:'weapon',sewingGroup:id==='sewing'&&subgroup==='attachment'?'attachment':'crime'};
+    return {category:page(id)?id:'weapon',sewingGroup:id==='sewing'&&subgroup==='attachment'?'attachment':'crime',weaponGroup:id==='weapon'&&weaponGroups.some(g=>g.id===subgroup)?subgroup:'melee'};
   }
   const isRecord = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   const count = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000;
@@ -32,13 +39,14 @@ const CraftCore = (() => {
       const category=legacy?'weapon':r.category;
       if (!page(category)) throw Error('レシピの登録先ページが不明です');
       if(r.sewingGroup!==undefined&&(category!=='sewing'||!sewingGroups.some(g=>g.id===r.sewingGroup)))throw Error('手芸クラフトの分類を確認してください');
+      if(r.weaponGroup!==undefined&&(category!=='weapon'||!weaponGroups.some(g=>g.id===r.weaponGroup)))throw Error('武器クラフトの分類を確認してください');
       const ingredients=r.ingredients.map(i=>{if(!isRecord(i)||!name(i.name)||!count(i.qty))throw Error('素材名・必要数を確認してください');return {name:i.name.trim(),qty:i.qty};});
       if(new Set(ingredients.map(i=>i.name)).size!==ingredients.length)throw Error('同じ素材は1行にまとめてください');
       const optional=(key,label,integer=true)=>{const v=r[key];if(v===undefined||v===null||v==='')return null;if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000000000||(integer&&!Number.isSafeInteger(v))||(!integer&&Math.abs(v*100-Math.round(v*100))>0.00001))throw Error(label+'を確認してください');return v;};
       const minSkill=optional('minSkill','必要熟練度'),labor=optional('labor','労力'),price=optional('price','価格',false);
       const image=r.image||null;
       if(image!==null&&(typeof image!=='string'||!(/^\/images\/[a-f0-9]{64}$/.test(image)||/^storage:[a-f0-9]{64}\.(png|jpg|webp)$/.test(image)||(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)&&image.length<=132000))))throw Error('画像の形式・サイズを確認してください');
-      ids.add(r.id);out.recipes.push({id:r.id,category,...(category==='sewing'?{sewingGroup:sewingGroupOf(r)}:{}),name:r.name.trim(),yield:r.yield,ingredients,minSkill,labor,price,image});
+      ids.add(r.id);out.recipes.push({id:r.id,category,...(category==='sewing'?{sewingGroup:sewingGroupOf(r)}:category==='weapon'?{weaponGroup:weaponGroupOf(r)}:{}),name:r.name.trim(),yield:r.yield,ingredients,minSkill,labor,price,image});
     }
     if (!legacy) {
       if (!isRecord(raw.materials)) throw Error('素材リストがありません');
@@ -58,7 +66,7 @@ const CraftCore = (() => {
     }
     return out;
   }
-  function recipesFor(state,category,subgroup=null) {return state.recipes.filter(r=>r.category===category&&(category!=='sewing'||!subgroup||sewingGroupOf(r)===subgroup));}
+  function recipesFor(state,category,subgroup=null) {return state.recipes.filter(r=>r.category===category&&(!subgroup||(category!=='sewing'&&category!=='weapon')||(category==='sewing'?sewingGroupOf(r):weaponGroupOf(r))===subgroup));}
   function calculate(state,category) {
     const totals=new Map();
     for(const r of recipesFor(state,category)) {
@@ -68,6 +76,6 @@ const CraftCore = (() => {
     }
     return [...totals].sort((a,b)=>a[0].localeCompare(b[0],'ja'));
   }
-  return {pages,sewingGroups,sewingGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
+  return {pages,sewingGroups,sewingGroupOf,weaponGroups,weaponGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports=CraftCore;

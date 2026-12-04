@@ -1,12 +1,14 @@
 'use strict';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const C=CraftCore,KEY='fivem-craft-v2';
-let state=C.empty(),active='weapon',sewingGroup='crime',editing=null,draftImage=null,imageBusy=false,imageGeneration=0;
+let state=C.empty(),active='weapon',sewingGroup='crime',weaponGroup='melee',editing=null,draftImage=null,imageBusy=false,imageGeneration=0;
 let persistence=Promise.resolve();
 function toast(message){$('#toast').textContent=message;$('#toast').style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('#toast').style.display='none',4500);}
 function persist(){const snapshot=structuredClone(state);persistence=persistence.then(()=>CraftStorage.write(snapshot)).catch(()=>toast('自動保存できません。データを書き出して保管してください。'));}
 function save(){window.CraftShare?.schedule(state);persist();return true;}
 const current=()=>C.page(active),planQty=id=>C.own(state.plan,id),stockQty=name=>C.own(state.stock[current().group],name);
+const activeSubgroup=()=>active==='weapon'?weaponGroup:active==='sewing'?sewingGroup:null;
+const currentListName=()=>active==='weapon'?C.weaponGroups.find(g=>g.id===weaponGroup).name:active==='sewing'?C.sewingGroups.find(g=>g.id===sewingGroup).name:current().name;
 function renderNavigation(){
   $('#pages').innerHTML=C.pages.map(p=>`<a href="${esc(window.CraftShare?.href(p.id)||'#'+p.id)}" ${active===p.id?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${p.symbol}</span><span>${p.name}</span><span class="nav-count">${C.recipesFor(state,p.id).length}</span></a>`).join('');
   $('#page-heading').textContent=current().name;
@@ -15,12 +17,14 @@ function renderNavigation(){
   $('#stock-note').textContent=active==='drug'?'所持数を入力すると不足数を計算します。薬物の素材・所持数は別に管理します。':'所持数を入力すると不足数を計算します。素材リストと所持数は3つのクラフトで共通です。';
   $('#sewing-filter').hidden=active!=='sewing';
   $('#sewing-groups').innerHTML=active==='sewing'?C.sewingGroups.map(g=>`<button type="button" data-sewing-group="${g.id}" aria-pressed="${sewingGroup===g.id}">${g.name}<span class="badge">${C.recipesFor(state,'sewing',g.id).length}</span></button>`).join(''):'';
-  $('#plan-note').textContent=active==='sewing'?'犯罪道具・アタッチメントをまとめて計算します。分類を切り替えてもプランは残ります。':'このページの完成品だけを計算します。切り替えてもプランは残ります。';
-  $('#search').placeholder=active==='sewing'?C.sewingGroups.find(g=>g.id===sewingGroup).name+'を検索…':'このページの完成品を検索…';
+  $('#weapon-filter').hidden=active!=='weapon';
+  $('#weapon-groups').innerHTML=active==='weapon'?C.weaponGroups.map(g=>`<button type="button" data-weapon-group="${g.id}" aria-pressed="${weaponGroup===g.id}">${g.name}<span class="badge">${C.recipesFor(state,'weapon',g.id).length}</span></button>`).join(''):'';
+  $('#plan-note').textContent=active==='weapon'?'武器の4分類をまとめて計算します。分類を切り替えてもプランは残ります。':active==='sewing'?'犯罪道具・アタッチメントをまとめて計算します。分類を切り替えてもプランは残ります。':'このページの完成品だけを計算します。切り替えてもプランは残ります。';
+  $('#search').placeholder=activeSubgroup()?currentListName()+'を検索…':'このページの完成品を検索…';
 }
 function renderRecipes(){
-  const recipes=C.recipesFor(state,active,active==='sewing'?sewingGroup:null),q=$('#search').value.trim().toLowerCase();$('#recipe-count').textContent=recipes.length;
-  $('#recipes').innerHTML=recipes.filter(r=>r.name.toLowerCase().includes(q)).map(r=>`<article class="recipe"><div class="recipe-heading">${r.image?`<img class="recipe-image" src="${esc(window.CraftShare?.imageUrl(r.image)||r.image)}" alt="${esc(r.name)}" loading="lazy">`:''}<div class="recipe-top"><span class="recipe-name">${esc(r.name)}</span><button class="text" data-edit="${esc(r.id)}">編集</button></div></div><dl class="recipe-meta"><div><dt>必要熟練度</dt><dd>${r.minSkill==null?'未設定':r.minSkill.toLocaleString()}</dd></div><div><dt>労力（1回）</dt><dd>${r.labor==null?'未設定':r.labor.toLocaleString()}</dd></div><div><dt>価格（1回）</dt><dd>${r.price==null?'未設定':'$'+r.price.toLocaleString('en-US',{maximumFractionDigits:2})}</dd></div></dl><div class="recipe-details">1回で ${r.yield.toLocaleString()}個作成<br>${r.ingredients.map(i=>`${esc(i.name)} × ${i.qty.toLocaleString()}`).join(' ／ ')}</div><button data-add="${esc(r.id)}">＋ プランに追加</button></article>`).join('')||`<div class="empty">${recipes.length?'一致する完成品がありません。':`${esc(active==='sewing'?C.sewingGroups.find(g=>g.id===sewingGroup).name:current().name)}の完成品は未登録です。<br>「完成品を登録」から、名前と素材を追加してください。`}</div>`;
+  const recipes=C.recipesFor(state,active,activeSubgroup()),q=$('#search').value.trim().toLowerCase();$('#recipe-count').textContent=recipes.length;
+  $('#recipes').innerHTML=recipes.filter(r=>r.name.toLowerCase().includes(q)).map(r=>`<article class="recipe"><div class="recipe-heading">${r.image?`<img class="recipe-image" src="${esc(window.CraftShare?.imageUrl(r.image)||r.image)}" alt="${esc(r.name)}" loading="lazy">`:''}<div class="recipe-top"><span class="recipe-name">${esc(r.name)}</span><button class="text" data-edit="${esc(r.id)}">編集</button></div></div><dl class="recipe-meta"><div><dt>必要熟練度</dt><dd>${r.minSkill==null?'未設定':r.minSkill.toLocaleString()}</dd></div><div><dt>労力（1回）</dt><dd>${r.labor==null?'未設定':r.labor.toLocaleString()}</dd></div><div><dt>価格（1回）</dt><dd>${r.price==null?'未設定':'$'+r.price.toLocaleString('en-US',{maximumFractionDigits:2})}</dd></div></dl><div class="recipe-details">1回で ${r.yield.toLocaleString()}個作成<br>${r.ingredients.map(i=>`${esc(i.name)} × ${i.qty.toLocaleString()}`).join(' ／ ')}</div><button data-add="${esc(r.id)}">＋ プランに追加</button></article>`).join('')||`<div class="empty">${recipes.length?'一致する完成品がありません。':`${esc(currentListName())}の完成品は未登録です。<br>「完成品を登録」から、名前と素材を追加してください。`}</div>`;
   window.CraftShare?.controls();
 }
 function renderPlan(){
@@ -34,9 +38,10 @@ function renderMaterials(){
   $('#missing-count').textContent=rows.filter(([n,q])=>q>stockQty(n)).length;
 }
 function render(){renderNavigation();renderRecipes();renderPlan();window.CraftShare?.controls();}
-function navigate(){const requested=C.route(location.hash);active=requested.category;sewingGroup=requested.sewingGroup;$('#search').value='';render();}
+function navigate(){const requested=C.route(location.hash);active=requested.category;sewingGroup=requested.sewingGroup;weaponGroup=requested.weaponGroup;$('#search').value='';render();}
 window.addEventListener('hashchange',navigate);
 $('#sewing-groups').onclick=e=>{const button=e.target.closest('button[data-sewing-group]');if(button)location.hash=window.CraftShare?.href('sewing',button.dataset.sewingGroup)||('sewing/'+button.dataset.sewingGroup);};
+$('#weapon-groups').onclick=e=>{const button=e.target.closest('button[data-weapon-group]');if(button)location.hash=window.CraftShare?.href('weapon',button.dataset.weaponGroup)||('weapon/'+button.dataset.weaponGroup);};
 $('#search').oninput=renderRecipes;
 $('#recipes').onclick=e=>{const id=e.target.dataset.add;if(id){state.plan={...state.plan,[id]:Math.min(1000000,planQty(id)+1)};save();renderPlan();}if(e.target.dataset.edit)openEditor(e.target.dataset.edit);};
 $('#plan').onclick=e=>{const id=e.target.dataset.remove;if(id){delete state.plan[id];save();renderPlan();}};
@@ -44,20 +49,21 @@ function intInput(el,max){const n=Number(el.value);if(!el.value||!Number.isSafeI
 $('#plan').onchange=e=>{if(e.target.dataset.qty){const n=intInput(e.target,1000000);if(n!==null){state.plan={...state.plan,[e.target.dataset.qty]:n};save();}renderPlan();}};
 $('#materials').onchange=e=>{if(e.target.dataset.stock){const n=intInput(e.target,1000000000);if(n!==null){const g=current().group;state.stock[g]={...state.stock[g],[e.target.dataset.stock]:n};save();}renderMaterials();}};
 $('#clear').onclick=()=>{for(const r of C.recipesFor(state,active))delete state.plan[r.id];save();renderPlan();};
-function updateOptions(){const g=C.group($('#category').value);$('#material-options').innerHTML=state.materials[g].map(n=>`<option value="${esc(n)}"></option>`).join('');$('#sewing-group-field').hidden=$('#category').value!=='sewing';$('#sewing-group').disabled=$('#category').value!=='sewing';}
+function updateOptions(){const g=C.group($('#category').value);$('#material-options').innerHTML=state.materials[g].map(n=>`<option value="${esc(n)}"></option>`).join('');$('#sewing-group-field').hidden=$('#category').value!=='sewing';$('#sewing-group').disabled=$('#category').value!=='sewing';$('#weapon-group-field').hidden=$('#category').value!=='weapon';$('#weapon-group').disabled=$('#category').value!=='weapon';}
 function addIngredient(name='',qty=1){const div=document.createElement('div');div.className='ingredient-row';div.innerHTML=`<input class="ingredient-name" list="material-options" placeholder="素材を選択・入力" aria-label="素材名" required maxlength="100" value="${esc(name)}"><input class="ingredient-qty" type="number" min="1" max="1000000" step="1" required aria-label="素材の必要数" value="${qty}"><button type="button" aria-label="素材行を削除">×</button>`;div.querySelector('button').onclick=()=>div.remove();$('#ingredient-rows').append(div);}
 $('#category').innerHTML=C.pages.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
 $('#sewing-group').innerHTML=C.sewingGroups.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+$('#weapon-group').innerHTML=C.weaponGroups.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
 $('#category').onchange=updateOptions;
-function openEditor(id=null){editing=id;const r=state.recipes.find(r=>r.id===id);$('#editor-title').textContent=r?'完成品・レシピを編集':'完成品を登録';$('#category').value=r?.category||active;$('#sewing-group').value=r?.category==='sewing'?C.sewingGroupOf(r):sewingGroup;$('#name').value=r?.name||'';$('#yield').value=r?.yield||1;$('#min-skill').value=r?.minSkill??'';$('#labor').value=r?.labor??'';$('#price').value=r?.price??'';imageGeneration++;imageBusy=false;draftImage=r?.image||null;$('#item-image').value='';$('#image-status').textContent='Win＋Shift＋Sでアイテム部分を撮影し、この登録画面でCtrl＋V。画像は保存しやすいサイズに自動調整します。';renderImagePreview();$('#ingredient-rows').innerHTML='';(r?.ingredients||[{name:'',qty:1}]).forEach(i=>addIngredient(i.name,i.qty));$('#delete').hidden=!r;$('#form-error').textContent='';updateOptions();$('#editor').showModal();}
+function openEditor(id=null){editing=id;const r=state.recipes.find(r=>r.id===id);$('#editor-title').textContent=r?'完成品・レシピを編集':'完成品を登録';$('#category').value=r?.category||active;$('#sewing-group').value=r?.category==='sewing'?C.sewingGroupOf(r):sewingGroup;$('#weapon-group').value=r?.category==='weapon'?C.weaponGroupOf(r):weaponGroup;$('#name').value=r?.name||'';$('#yield').value=r?.yield||1;$('#min-skill').value=r?.minSkill??'';$('#labor').value=r?.labor??'';$('#price').value=r?.price??'';imageGeneration++;imageBusy=false;draftImage=r?.image||null;$('#item-image').value='';$('#image-status').textContent='Win＋Shift＋Sでアイテム部分を撮影し、この登録画面でCtrl＋V。画像は保存しやすいサイズに自動調整します。';renderImagePreview();$('#ingredient-rows').innerHTML='';(r?.ingredients||[{name:'',qty:1}]).forEach(i=>addIngredient(i.name,i.qty));$('#delete').hidden=!r;$('#form-error').textContent='';updateOptions();$('#editor').showModal();}
 $('#new').onclick=()=>openEditor();$('#close').onclick=()=>$('#editor').close();$('#add-ingredient').onclick=()=>addIngredient();
 $('#recipe-form').onsubmit=e=>{
   e.preventDefault();
   if(imageBusy){$('#form-error').textContent='画像の読み込みが終わってから保存してください';return;}
   const ingredients=[...document.querySelectorAll('.ingredient-row')].map(row=>({name:row.querySelector('.ingredient-name').value.trim(),qty:Number(row.querySelector('.ingredient-qty').value)}));
   const optionalInput=id=>$(id).value===''?null:Number($(id).value);
-  const r={id:editing||('recipe-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))),category:$('#category').value,...($('#category').value==='sewing'?{sewingGroup:$('#sewing-group').value}:{}),name:$('#name').value.trim(),yield:Number($('#yield').value),ingredients,minSkill:optionalInput('#min-skill'),labor:optionalInput('#labor'),price:optionalInput('#price'),image:draftImage};
-  try{const candidate=JSON.parse(JSON.stringify(state)),idx=candidate.recipes.findIndex(x=>x.id===editing);if(idx>=0)candidate.recipes[idx]=r;else candidate.recipes.push(r);state=C.normalize(candidate);save();$('#editor').close();if(active!==r.category||(active==='sewing'&&sewingGroup!==r.sewingGroup))location.hash=window.CraftShare?.href(r.category,r.sewingGroup)||(r.category==='sewing'?'sewing/'+r.sewingGroup:r.category);else render();toast(window.CraftShare?'共有データに反映中です':'完成品とレシピを保存しました');}catch(err){$('#form-error').textContent=err.message;}
+  const r={id:editing||('recipe-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))),category:$('#category').value,...($('#category').value==='sewing'?{sewingGroup:$('#sewing-group').value}:$('#category').value==='weapon'?{weaponGroup:$('#weapon-group').value}:{}),name:$('#name').value.trim(),yield:Number($('#yield').value),ingredients,minSkill:optionalInput('#min-skill'),labor:optionalInput('#labor'),price:optionalInput('#price'),image:draftImage};
+  try{const candidate=JSON.parse(JSON.stringify(state)),idx=candidate.recipes.findIndex(x=>x.id===editing);if(idx>=0)candidate.recipes[idx]=r;else candidate.recipes.push(r);state=C.normalize(candidate);save();$('#editor').close();if(active!==r.category||activeSubgroup()!==(r.weaponGroup||r.sewingGroup||null))location.hash=window.CraftShare?.href(r.category,r.weaponGroup||r.sewingGroup)||(r.category+((r.weaponGroup||r.sewingGroup)?'/'+(r.weaponGroup||r.sewingGroup):''));else render();toast(window.CraftShare?'共有データに反映中です':'完成品とレシピを保存しました');}catch(err){$('#form-error').textContent=err.message;}
 };
 $('#delete').onclick=()=>{if(!confirm('この完成品とレシピを削除しますか？'))return;state.recipes=state.recipes.filter(r=>r.id!==editing);delete state.plan[editing];save();render();$('#editor').close();};
 function renderCatalog(){
