@@ -7,19 +7,21 @@ function toast(message){$('#toast').textContent=message;$('#toast').style.displa
 function persist(){const snapshot=structuredClone(state);persistence=persistence.then(()=>CraftStorage.write(snapshot)).catch(()=>toast('自動保存できません。データを書き出して保管してください。'));}
 function save(){window.CraftShare?.schedule(state);persist();return true;}
 const current=()=>C.page(active),planQty=id=>C.own(state.plan,id),stockQty=name=>C.own(state.stock[current().group],name);
-const activeSubgroup=()=>active==='weapon'?weaponGroup:active==='sewing'?sewingGroup:null;
-const currentListName=()=>active==='weapon'?C.weaponGroups.find(g=>g.id===weaponGroup).name:active==='sewing'?C.sewingGroups.find(g=>g.id===sewingGroup).name:current().name;
+const activeSubgroup=()=>C.isWeaponCategory(active)?weaponGroup:C.isSewingCategory(active)?sewingGroup:null;
+const currentListName=()=>C.isWeaponCategory(active)?C.weaponGroups.find(g=>g.id===weaponGroup).name:C.isSewingCategory(active)?C.sewingGroups.find(g=>g.id===sewingGroup).name:current().name;
 function renderNavigation(){
-  $('#pages').innerHTML=C.pages.map(p=>`<a href="${esc(window.CraftShare?.href(p.id)||'#'+p.id)}" ${active===p.id?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${p.symbol}</span><span>${p.name}</span><span class="nav-count">${C.recipesFor(state,p.id).length}</span></a>`).join('');
+  $('#pages').innerHTML=C.pages.map(p=>`<a href="${esc(window.CraftShare?.href(p.id)||'#'+p.id)}" ${active===p.id?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${p.symbol}</span><span class="nav-title">${p.name}</span><span class="nav-count">${C.recipesFor(state,p.id).length}</span></a>`).join('');
   $('#page-heading').textContent=current().name;
   $('#page-type').textContent=active==='drug'?'DRUG CRAFT':'CRAFT';
   $('#page-description').textContent=active==='drug'?'薬物名・素材は、わかったものから登録できます。':'完成品とレシピは、このクラフトのページに登録されます。';
-  $('#stock-note').textContent=active==='drug'?'所持数を入力すると不足数を計算します。薬物の素材・所持数は別に管理します。':'所持数を入力すると不足数を計算します。素材リストと所持数は3つのクラフトで共通です。';
-  $('#sewing-filter').hidden=active!=='sewing';
-  $('#sewing-groups').innerHTML=active==='sewing'?C.sewingGroups.map(g=>`<button type="button" data-sewing-group="${g.id}" aria-pressed="${sewingGroup===g.id}">${g.name}<span class="badge">${C.recipesFor(state,'sewing',g.id).length}</span></button>`).join(''):'';
-  $('#weapon-filter').hidden=active!=='weapon';
-  $('#weapon-groups').innerHTML=active==='weapon'?C.weaponGroups.map(g=>`<button type="button" data-weapon-group="${g.id}" aria-pressed="${weaponGroup===g.id}">${g.name}<span class="badge">${C.recipesFor(state,'weapon',g.id).length}</span></button>`).join(''):'';
-  $('#plan-note').textContent=active==='weapon'?'武器の4分類をまとめて計算します。分類を切り替えてもプランは残ります。':active==='sewing'?'犯罪道具・アタッチメントをまとめて計算します。分類を切り替えてもプランは残ります。':'このページの完成品だけを計算します。切り替えてもプランは残ります。';
+  $('#stock-note').textContent=active==='drug'?'所持数を入力すると不足数を計算します。薬物の素材・所持数は別に管理します。':'所持数を入力すると不足数を計算します。素材リストと所持数はクラフトの各ページで共通です。';
+  $('#sewing-filter').hidden=!C.isSewingCategory(active);
+  $('#sewing-groups').innerHTML=C.isSewingCategory(active)?C.sewingGroups.map(g=>`<button type="button" data-sewing-group="${g.id}" aria-pressed="${sewingGroup===g.id}">${g.name}<span class="badge">${C.recipesFor(state,active,g.id).length}</span></button>`).join(''):'';
+  $('#weapon-groups').setAttribute('aria-label',current().name+'の分類');
+  $('#sewing-groups').setAttribute('aria-label',current().name+'の分類');
+  $('#weapon-filter').hidden=!C.isWeaponCategory(active);
+  $('#weapon-groups').innerHTML=C.isWeaponCategory(active)?C.weaponGroups.map(g=>`<button type="button" data-weapon-group="${g.id}" aria-pressed="${weaponGroup===g.id}">${g.name}<span class="badge">${C.recipesFor(state,active,g.id).length}</span></button>`).join(''):'';
+  $('#plan-note').textContent=C.isWeaponCategory(active)?'武器の4分類をまとめて計算します。分類を切り替えてもプランは残ります。':C.isSewingCategory(active)?'犯罪道具・アタッチメントをまとめて計算します。分類を切り替えてもプランは残ります。':'このページの完成品だけを計算します。切り替えてもプランは残ります。';
   $('#search').placeholder=activeSubgroup()?currentListName()+'を検索…':'このページの完成品を検索…';
 }
 function renderRecipes(){
@@ -40,8 +42,8 @@ function renderMaterials(){
 function render(){renderNavigation();renderRecipes();renderPlan();window.CraftShare?.controls();}
 function navigate(){const requested=C.route(location.hash);active=requested.category;sewingGroup=requested.sewingGroup;weaponGroup=requested.weaponGroup;$('#search').value='';render();}
 window.addEventListener('hashchange',navigate);
-$('#sewing-groups').onclick=e=>{const button=e.target.closest('button[data-sewing-group]');if(button)location.hash=window.CraftShare?.href('sewing',button.dataset.sewingGroup)||('sewing/'+button.dataset.sewingGroup);};
-$('#weapon-groups').onclick=e=>{const button=e.target.closest('button[data-weapon-group]');if(button)location.hash=window.CraftShare?.href('weapon',button.dataset.weaponGroup)||('weapon/'+button.dataset.weaponGroup);};
+$('#sewing-groups').onclick=e=>{const button=e.target.closest('button[data-sewing-group]');if(button)location.hash=window.CraftShare?.href(active,button.dataset.sewingGroup)||(active+'/'+button.dataset.sewingGroup);};
+$('#weapon-groups').onclick=e=>{const button=e.target.closest('button[data-weapon-group]');if(button)location.hash=window.CraftShare?.href(active,button.dataset.weaponGroup)||(active+'/'+button.dataset.weaponGroup);};
 $('#search').oninput=renderRecipes;
 $('#recipes').onclick=e=>{const id=e.target.dataset.add;if(id){state.plan={...state.plan,[id]:Math.min(1000000,planQty(id)+1)};save();renderPlan();}if(e.target.dataset.edit)openEditor(e.target.dataset.edit);};
 $('#plan').onclick=e=>{const id=e.target.dataset.remove;if(id){delete state.plan[id];save();renderPlan();}};
@@ -49,25 +51,25 @@ function intInput(el,max){const n=Number(el.value);if(!el.value||!Number.isSafeI
 $('#plan').onchange=e=>{if(e.target.dataset.qty){const n=intInput(e.target,1000000);if(n!==null){state.plan={...state.plan,[e.target.dataset.qty]:n};save();}renderPlan();}};
 $('#materials').onchange=e=>{if(e.target.dataset.stock){const n=intInput(e.target,1000000000);if(n!==null){const g=current().group;state.stock[g]={...state.stock[g],[e.target.dataset.stock]:n};save();}renderMaterials();}};
 $('#clear').onclick=()=>{for(const r of C.recipesFor(state,active))delete state.plan[r.id];save();renderPlan();};
-function updateOptions(){const g=C.group($('#category').value);$('#material-options').innerHTML=state.materials[g].map(n=>`<option value="${esc(n)}"></option>`).join('');$('#sewing-group-field').hidden=$('#category').value!=='sewing';$('#sewing-group').disabled=$('#category').value!=='sewing';$('#weapon-group-field').hidden=$('#category').value!=='weapon';$('#weapon-group').disabled=$('#category').value!=='weapon';}
+function updateOptions(){const g=C.group($('#category').value);$('#material-options').innerHTML=state.materials[g].map(n=>`<option value="${esc(n)}"></option>`).join('');$('#sewing-group-field').hidden=!C.isSewingCategory($('#category').value);$('#sewing-group').disabled=!C.isSewingCategory($('#category').value);$('#weapon-group-field').hidden=!C.isWeaponCategory($('#category').value);$('#weapon-group').disabled=!C.isWeaponCategory($('#category').value);}
 function addIngredient(name='',qty=1){const div=document.createElement('div');div.className='ingredient-row';div.innerHTML=`<input class="ingredient-name" list="material-options" placeholder="素材を選択・入力" aria-label="素材名" required maxlength="100" value="${esc(name)}"><input class="ingredient-qty" type="number" min="1" max="1000000" step="1" required aria-label="素材の必要数" value="${qty}"><button type="button" aria-label="素材行を削除">×</button>`;div.querySelector('button').onclick=()=>div.remove();$('#ingredient-rows').append(div);}
 $('#category').innerHTML=C.pages.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
 $('#sewing-group').innerHTML=C.sewingGroups.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
 $('#weapon-group').innerHTML=C.weaponGroups.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
 $('#category').onchange=updateOptions;
-function openEditor(id=null){editing=id;const r=state.recipes.find(r=>r.id===id);$('#editor-title').textContent=r?'完成品・レシピを編集':'完成品を登録';$('#category').value=r?.category||active;$('#sewing-group').value=r?.category==='sewing'?C.sewingGroupOf(r):sewingGroup;$('#weapon-group').value=r?.category==='weapon'?C.weaponGroupOf(r):weaponGroup;$('#name').value=r?.name||'';$('#yield').value=r?.yield||1;$('#min-skill').value=r?.minSkill??'';$('#labor').value=r?.labor??'';$('#price').value=r?.price??'';imageGeneration++;imageBusy=false;draftImage=r?.image||null;$('#item-image').value='';$('#image-status').textContent='Win＋Shift＋Sでアイテム部分を撮影し、この登録画面でCtrl＋V。画像は保存しやすいサイズに自動調整します。';renderImagePreview();$('#ingredient-rows').innerHTML='';(r?.ingredients||[{name:'',qty:1}]).forEach(i=>addIngredient(i.name,i.qty));$('#delete').hidden=!r;$('#form-error').textContent='';updateOptions();$('#editor').showModal();}
+function openEditor(id=null){editing=id;const r=state.recipes.find(r=>r.id===id);$('#editor-title').textContent=r?'完成品・レシピを編集':'完成品を登録';$('#category').value=r?.category||active;$('#sewing-group').value=C.isSewingCategory(r?.category)?C.sewingGroupOf(r):sewingGroup;$('#weapon-group').value=C.isWeaponCategory(r?.category)?C.weaponGroupOf(r):weaponGroup;$('#name').value=r?.name||'';$('#yield').value=r?.yield||1;$('#min-skill').value=r?.minSkill??'';$('#labor').value=r?.labor??'';$('#price').value=r?.price??'';imageGeneration++;imageBusy=false;draftImage=r?.image||null;$('#item-image').value='';$('#image-status').textContent='Win＋Shift＋Sでアイテム部分を撮影し、この登録画面でCtrl＋V。画像は保存しやすいサイズに自動調整します。';renderImagePreview();$('#ingredient-rows').innerHTML='';(r?.ingredients||[{name:'',qty:1}]).forEach(i=>addIngredient(i.name,i.qty));$('#delete').hidden=!r;$('#form-error').textContent='';updateOptions();$('#editor').showModal();}
 $('#new').onclick=()=>openEditor();$('#close').onclick=()=>$('#editor').close();$('#add-ingredient').onclick=()=>addIngredient();
 $('#recipe-form').onsubmit=e=>{
   e.preventDefault();
   if(imageBusy){$('#form-error').textContent='画像の読み込みが終わってから保存してください';return;}
   const ingredients=[...document.querySelectorAll('.ingredient-row')].map(row=>({name:row.querySelector('.ingredient-name').value.trim(),qty:Number(row.querySelector('.ingredient-qty').value)}));
   const optionalInput=id=>$(id).value===''?null:Number($(id).value);
-  const r={id:editing||('recipe-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))),category:$('#category').value,...($('#category').value==='sewing'?{sewingGroup:$('#sewing-group').value}:$('#category').value==='weapon'?{weaponGroup:$('#weapon-group').value}:{}),name:$('#name').value.trim(),yield:Number($('#yield').value),ingredients,minSkill:optionalInput('#min-skill'),labor:optionalInput('#labor'),price:optionalInput('#price'),image:draftImage};
+  const r={id:editing||('recipe-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))),category:$('#category').value,...(C.isSewingCategory($('#category').value)?{sewingGroup:$('#sewing-group').value}:C.isWeaponCategory($('#category').value)?{weaponGroup:$('#weapon-group').value}:{}),name:$('#name').value.trim(),yield:Number($('#yield').value),ingredients,minSkill:optionalInput('#min-skill'),labor:optionalInput('#labor'),price:optionalInput('#price'),image:draftImage};
   try{const candidate=JSON.parse(JSON.stringify(state)),idx=candidate.recipes.findIndex(x=>x.id===editing);if(idx>=0)candidate.recipes[idx]=r;else candidate.recipes.push(r);state=C.normalize(candidate);save();$('#editor').close();if(active!==r.category||activeSubgroup()!==(r.weaponGroup||r.sewingGroup||null))location.hash=window.CraftShare?.href(r.category,r.weaponGroup||r.sewingGroup)||(r.category+((r.weaponGroup||r.sewingGroup)?'/'+(r.weaponGroup||r.sewingGroup):''));else render();toast(window.CraftShare?'共有データに反映中です':'完成品とレシピを保存しました');}catch(err){$('#form-error').textContent=err.message;}
 };
 $('#delete').onclick=()=>{if(!confirm('この完成品とレシピを削除しますか？'))return;state.recipes=state.recipes.filter(r=>r.id!==editing);delete state.plan[editing];save();render();$('#editor').close();};
 function renderCatalog(){
-  const g=current().group;$('#material-editor-title').textContent=g==='craft'?'クラフト素材の管理':'薬物素材の管理';$('#material-editor-note').textContent=g==='craft'?'武器・手芸・化学クラフトで共通の素材リストです。レシピで使用中の素材は削除できません。':'薬物素材はまだ未登録です。わかった素材をここから追加できます。レシピで使用中の素材は削除できません。';
+  const g=current().group;$('#material-editor-title').textContent=g==='craft'?'クラフト素材の管理':'薬物素材の管理';$('#material-editor-note').textContent=g==='craft'?'クラフトの各ページで共通の素材リストです。レシピで使用中の素材は削除できません。':'薬物素材はまだ未登録です。わかった素材をここから追加できます。レシピで使用中の素材は削除できません。';
   if(g==='drug'&&state.materials.drug.length)$('#material-editor-note').textContent='薬物用の素材リストです。レシピで使用中の素材は削除できません。';
   $('#catalog-count').textContent=state.materials[g].length+'種類を登録済み';
   $('#catalog-list').innerHTML=state.materials[g].map(n=>{const uses=state.recipes.filter(r=>C.group(r.category)===g&&r.ingredients.some(i=>i.name===n)).length;return `<div class="catalog-row"><span>${esc(n)}${uses?`<small>${uses}件のレシピで使用中</small>`:''}</span><button class="text" data-delete-material="${esc(n)}" ${uses?'disabled':''} aria-label="${esc(n)}を素材リストから削除">削除</button></div>`;}).join('')||'<p class="empty">素材は未登録です。<br>上の入力欄から追加できます。</p>';

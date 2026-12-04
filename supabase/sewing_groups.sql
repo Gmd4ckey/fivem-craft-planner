@@ -1,4 +1,4 @@
--- Allow shared classifications for weapon and sewing recipes.
+-- Support independent normal and gang craft pages with shared classifications.
 CREATE OR REPLACE FUNCTION public.fivem_craft_validate(p_catalog jsonb)
 RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE r jsonb; i jsonb; names jsonb; g text; f text; v numeric;
@@ -18,9 +18,9 @@ BEGIN
   IF jsonb_typeof(r) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'invalid_recipe'; END IF;
   IF EXISTS(SELECT 1 FROM jsonb_object_keys(r) k WHERE k NOT IN ('id','category','name','yield','ingredients','minSkill','labor','price','image','sewingGroup','weaponGroup')) THEN RAISE EXCEPTION 'unknown_recipe_field'; END IF;
   IF jsonb_typeof(r->'id') IS DISTINCT FROM 'string' OR length(r->>'id') NOT BETWEEN 1 AND 150 THEN RAISE EXCEPTION 'invalid_id'; END IF;
-  IF (r->>'category') IS NULL OR r->>'category' NOT IN ('weapon','sewing','chemical','drug') THEN RAISE EXCEPTION 'invalid_category'; END IF;
-  IF r ? 'sewingGroup' AND (r->>'category'<>'sewing' OR jsonb_typeof(r->'sewingGroup') IS DISTINCT FROM 'string' OR r->>'sewingGroup' NOT IN ('crime','attachment')) THEN RAISE EXCEPTION 'invalid_sewing_group'; END IF;
-  IF r ? 'weaponGroup' AND (r->>'category'<>'weapon' OR jsonb_typeof(r->'weaponGroup') IS DISTINCT FROM 'string' OR r->>'weaponGroup' NOT IN ('melee','pistol','smg','assault')) THEN RAISE EXCEPTION 'invalid_weapon_group'; END IF;
+  IF (r->>'category') IS NULL OR r->>'category' NOT IN ('weapon','sewing','chemical','gang_weapon','gang_sewing','drug') THEN RAISE EXCEPTION 'invalid_category'; END IF;
+  IF r ? 'sewingGroup' AND (r->>'category' NOT IN ('sewing','gang_sewing') OR jsonb_typeof(r->'sewingGroup') IS DISTINCT FROM 'string' OR r->>'sewingGroup' NOT IN ('crime','attachment')) THEN RAISE EXCEPTION 'invalid_sewing_group'; END IF;
+  IF r ? 'weaponGroup' AND (r->>'category' NOT IN ('weapon','gang_weapon') OR jsonb_typeof(r->'weaponGroup') IS DISTINCT FROM 'string' OR r->>'weaponGroup' NOT IN ('melee','pistol','smg','assault')) THEN RAISE EXCEPTION 'invalid_weapon_group'; END IF;
   IF jsonb_typeof(r->'name') IS DISTINCT FROM 'string' OR length(btrim(r->>'name')) NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'invalid_name'; END IF;
   IF jsonb_typeof(r->'yield') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'invalid_yield'; END IF;
   v:=(r->>'yield')::numeric; IF v NOT BETWEEN 1 AND 1000000 OR trunc(v)<>v THEN RAISE EXCEPTION 'invalid_yield'; END IF;

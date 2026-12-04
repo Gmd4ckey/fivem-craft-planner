@@ -26,6 +26,13 @@ assert.equal(C.normalize(JSON.parse(JSON.stringify(categorized))).recipes[1].wea
 assert.equal(C.route('#weapon/smg').weaponGroup,'smg');assert.equal(C.route('#weapon/assault').weaponGroup,'assault');assert.equal(C.route('#weapon/unknown').weaponGroup,'melee');
 categorized.recipes[1].weaponGroup='unknown';assert.throws(()=>C.normalize(categorized));
 const wrongWeaponGroup=C.empty();wrongWeaponGroup.recipes=[{...sewing.recipes[0],weaponGroup:'melee'}];assert.throws(()=>C.normalize(wrongWeaponGroup));
+const gang=C.empty();gang.recipes=[{id:'normal',category:'weapon',weaponGroup:'smg',name:'SMG',yield:1,ingredients:[{name:'鉄',qty:100}]},{id:'gang-weapon',category:'gang_weapon',weaponGroup:'smg',name:'SMG',yield:2,ingredients:[{name:'鉄',qty:3}]},{id:'gang-sewing',category:'gang_sewing',sewingGroup:'attachment',name:'グリップ',yield:1,ingredients:[{name:'布',qty:2}]}];gang.plan={normal:1,'gang-weapon':3,'gang-sewing':3};
+const gangNormalized=C.normalize(JSON.parse(JSON.stringify(gang)));
+assert.equal(C.pages.length,6);assert.equal(C.page('gang_weapon').name,'ギャング武器クラフト');assert.equal(C.page('gang_sewing').name,'ギャング手芸クラフト');
+assert.equal(C.group('gang_weapon'),'craft');assert.equal(C.group('gang_sewing'),'craft');
+assert.deepEqual(C.calculate(gangNormalized,'weapon'),[['鉄',100]]);assert.deepEqual(C.calculate(gangNormalized,'gang_weapon'),[['鉄',6]]);assert.deepEqual(C.calculate(gangNormalized,'gang_sewing'),[['布',6]]);
+assert.deepEqual(C.recipesFor(gangNormalized,'gang_weapon','smg').map(r=>r.id),['gang-weapon']);assert.deepEqual(C.recipesFor(gangNormalized,'gang_sewing','attachment').map(r=>r.id),['gang-sewing']);
+assert.equal(C.route('#gang_weapon/smg').category,'gang_weapon');assert.equal(C.route('#gang_weapon/smg').weaponGroup,'smg');assert.equal(C.route('#gang_sewing/attachment').category,'gang_sewing');assert.equal(C.route('#gang_sewing/attachment').sewingGroup,'attachment');
 const posted=[];let respond={ok:true,status:200,json:async()=>({revision:1})};
 const ctx={window:{CRAFT_CONFIG:{url:'https://test.supabase.co',publishableKey:'sb_publishable_test',bucket:'fivem-craft-public-images'}},AbortSignal,crypto:globalThis.crypto,Uint8Array,atob,fetch:async(url,options)=>{posted.push({url,options});return respond;}};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync(web+'transport.js','utf8')+';globalThis.transport=CraftTransport;',ctx);
@@ -35,5 +42,5 @@ vm.createContext(ctx);vm.runInContext(fs.readFileSync(web+'transport.js','utf8')
  respond={ok:true,status:200,json:async()=>({})};const image=await ctx.transport.upload('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX9cAAAAASUVORK5CYII=');assert.match(image,/^storage:[a-f0-9]{64}\.png$/);assert(posted.at(-1).url.includes('/storage/v1/object/fivem-craft-public-images/'));assert(ctx.transport.imageUrl(image).startsWith('https://test.supabase.co/storage/v1/object/public/'));
  await assert.rejects(()=>ctx.transport.upload('data:image/svg+xml;base64,AAAA'));
  const page=fs.readFileSync(web+'index.html','utf8');assert.match(page,/src="shared\.js(?:\?[^"]*)?"/);assert(page.includes('id="item-image"'));assert(page.includes('id="min-skill"'));assert(!page.includes('site-auth.js'));
- console.log('PASS: shared recipes, images, material totals, public RPC, conflicts, weapon/sewing classification persistence, routes and combined totals');
+ console.log('PASS: shared recipes, images, RPC, conflicts, six-page routing, gang recipe round trips, classification and isolated material totals');
 })().catch(error=>{console.error(error);process.exitCode=1;});
