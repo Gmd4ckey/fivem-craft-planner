@@ -31,7 +31,7 @@ function renderRecipes(){
 }
 function renderPlan(){
   const recipes=C.recipesFor(state,active).filter(r=>planQty(r.id)>0);$('#plan-count').textContent=recipes.length;$('#clear').disabled=!recipes.length;
-  $('#plan').innerHTML=recipes.map(r=>{const q=planQty(r.id),b=Math.ceil(q/r.yield);return `<div class="plan-row"><div>${esc(r.name)}<span class="sub">${b.toLocaleString()}回クラフト · ${(b*r.yield).toLocaleString()}個完成${b*r.yield>q?'（余り '+(b*r.yield-q).toLocaleString()+'個）':''}</span></div><label class="quantity-label">作成希望数<input type="number" aria-label="${esc(r.name)}の作成希望数" data-qty="${esc(r.id)}" value="${q}" min="1" max="1000000" step="1"></label><button class="text" data-remove="${esc(r.id)}" aria-label="${esc(r.name)}をプランから削除">×</button></div>`;}).join('')||'<div class="empty">作成プランは空です。<br>完成品を登録して、プランに追加しましょう。</div>';
+  $('#plan').innerHTML=recipes.map(r=>{const q=planQty(r.id),b=Math.ceil(q/r.yield);return `<div class="plan-row"><div class="plan-item"><div class="plan-item-heading"><button type="button" class="plan-remove" data-remove="${esc(r.id)}" aria-label="${esc(r.name)}をプランから削除">×</button><span class="plan-item-name">${esc(r.name)}</span></div><span class="sub">${b.toLocaleString()}回クラフト · ${(b*r.yield).toLocaleString()}個完成${b*r.yield>q?'（余り '+(b*r.yield-q).toLocaleString()+'個）':''}</span></div><label class="quantity-label">作成希望数<input type="number" aria-label="${esc(r.name)}の作成希望数" data-qty="${esc(r.id)}" value="${q}" min="1" max="1000000" step="1"></label></div>`;}).join('')||'<div class="empty">作成プランは空です。<br>完成品を登録して、プランに追加しましょう。</div>';
   renderMaterials();
 }
 function renderMaterials(){
