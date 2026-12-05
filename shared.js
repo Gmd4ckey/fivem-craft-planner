@@ -1,6 +1,6 @@
 'use strict';
 window.CraftShare=(()=>{
-  const $=s=>document.querySelector(s),href=(page,subgroup)=>'#'+page+(CraftCore.isSewingCategory(page)&&subgroup==='attachment'?'/attachment':CraftCore.isWeaponCategory(page)&&subgroup!=='melee'&&CraftCore.weaponGroups.some(g=>g.id===subgroup)?'/'+subgroup:''),page=()=>CraftCore.route(location.hash).category;
+  const $=s=>document.querySelector(s),href=(page,subgroup)=>'#'+page+(CraftCore.isSewingCategory(page)&&subgroup!=='crime'&&CraftCore.sewingGroups.some(g=>g.id===subgroup)?'/'+subgroup:CraftCore.isWeaponCategory(page)&&subgroup!=='melee'&&CraftCore.weaponGroups.some(g=>g.id===subgroup)?'/'+subgroup:''),page=()=>CraftCore.route(location.hash).category;
   let ready=false,busy=false,failure=false,conflict=false,revision=0,baseline='',pending=null;
   const catalog=state=>({recipes:state.recipes,materials:state.materials});
   function fingerprint(value){return JSON.stringify(CraftCore.normalize({version:2,recipes:value.recipes,materials:value.materials,plan:{},stock:{craft:{},drug:{}}}));}

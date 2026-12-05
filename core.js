@@ -11,7 +11,7 @@ const CraftCore = (() => {
   const isWeaponCategory = id => id==='weapon'||id==='gang_weapon';
   const isSewingCategory = id => id==='sewing'||id==='gang_sewing';
   const defaultMaterials = ['ピストルボディ','SMGボディ','ライフルボディ','ストックパーツ','トリガーパーツ','スティール','ゴム','鉄くず','鉄','アルミニウム','プラスチック','ガラス','銅','布','ウール','カーボン','エレクトロニックキット','サーマイト','クリプトスティック','ロックピック','シルバーインゴット','Trojan USB','C4爆薬','ガンパウダー','動物の皮','ドリル','高度な復号化ツール','高度なドリル','木炭','硫黄'];
-  const sewingGroups = [{id:'crime',name:'犯罪道具'},{id:'attachment',name:'アタッチメント'}];
+  const sewingGroups = [{id:'crime',name:'犯罪道具'},{id:'attachment',name:'アタッチメント'},{id:'armor',name:'アーマー'}];
   const attachmentNames = new Set(['SMG 拡張マガジン','グリップ','コンペンセイター','サプレッサー','スモール スコープ','タクティカルサプレッサー','ピストル 拡張マガジン','フラッシュライト','ヘビーバレル','マシンガン 拡張マガジン','ライフル 拡張マガジン']);
   const sewingGroupOf = recipe => recipe.sewingGroup || (attachmentNames.has(recipe.name.trim())?'attachment':'crime');
   const weaponGroups = [{id:'melee',name:'近接武器'},{id:'pistol',name:'ピストル'},{id:'smg',name:'SMG'},{id:'assault',name:'アサルトライフル'}];
@@ -23,7 +23,7 @@ const CraftCore = (() => {
   const weaponGroupOf = recipe => recipe.weaponGroup || weaponDefaults.get(recipe.name.trim()) || 'melee';
   function route(hash) {
     const [id,subgroup]=hash.replace(/^#/,'').split('/');
-    return {category:page(id)?id:'weapon',sewingGroup:isSewingCategory(id)&&subgroup==='attachment'?'attachment':'crime',weaponGroup:isWeaponCategory(id)&&weaponGroups.some(g=>g.id===subgroup)?subgroup:'melee'};
+    return {category:page(id)?id:'weapon',sewingGroup:isSewingCategory(id)&&sewingGroups.some(g=>g.id===subgroup)?subgroup:'crime',weaponGroup:isWeaponCategory(id)&&weaponGroups.some(g=>g.id===subgroup)?subgroup:'melee'};
   }
   const isRecord = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   const count = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000;

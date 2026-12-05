@@ -19,7 +19,7 @@ BEGIN
   IF EXISTS(SELECT 1 FROM jsonb_object_keys(r) k WHERE k NOT IN ('id','category','name','yield','ingredients','minSkill','labor','price','image','sewingGroup','weaponGroup')) THEN RAISE EXCEPTION 'unknown_recipe_field'; END IF;
   IF jsonb_typeof(r->'id') IS DISTINCT FROM 'string' OR length(r->>'id') NOT BETWEEN 1 AND 150 THEN RAISE EXCEPTION 'invalid_id'; END IF;
   IF (r->>'category') IS NULL OR r->>'category' NOT IN ('weapon','sewing','chemical','gang_weapon','gang_sewing','drug') THEN RAISE EXCEPTION 'invalid_category'; END IF;
-  IF r ? 'sewingGroup' AND (r->>'category' NOT IN ('sewing','gang_sewing') OR jsonb_typeof(r->'sewingGroup') IS DISTINCT FROM 'string' OR r->>'sewingGroup' NOT IN ('crime','attachment')) THEN RAISE EXCEPTION 'invalid_sewing_group'; END IF;
+  IF r ? 'sewingGroup' AND (r->>'category' NOT IN ('sewing','gang_sewing') OR jsonb_typeof(r->'sewingGroup') IS DISTINCT FROM 'string' OR r->>'sewingGroup' NOT IN ('crime','attachment','armor')) THEN RAISE EXCEPTION 'invalid_sewing_group'; END IF;
   IF r ? 'weaponGroup' AND (r->>'category' NOT IN ('weapon','gang_weapon') OR jsonb_typeof(r->'weaponGroup') IS DISTINCT FROM 'string' OR r->>'weaponGroup' NOT IN ('melee','pistol','smg','assault')) THEN RAISE EXCEPTION 'invalid_weapon_group'; END IF;
   IF jsonb_typeof(r->'name') IS DISTINCT FROM 'string' OR length(btrim(r->>'name')) NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'invalid_name'; END IF;
   IF jsonb_typeof(r->'yield') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'invalid_yield'; END IF;
