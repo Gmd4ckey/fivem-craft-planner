@@ -18,6 +18,11 @@ const CraftCore = (() => {
   const crimeGroup=id=>crimeGroups.find(g=>g.id===id)||crimeGroups[0];
   const crimeToolName=name=>name==='C4×4つ'?'C4爆薬':name.replace(/×2つ$|\(消費\)$/,'');
   const crimeToolQuantity=name=>name==='C4×4つ'?4:name.endsWith('×2つ')?2:1;
+  const crimeRecipeAliases=new Map([
+    ['複合化されたハッキングデバイス','復号化されたハッキングデバイス'],
+    ['強化された複合化ツール','強化された復号化ツール'],
+    ['高度な複合化ツール','高度な復号化ツール']
+  ]);
   const crimeToolImages=new Map([
     ['金庫用高性能ロックピック','crime-images/safe-lockpick.webp'],
     ['ケーブルカッター','crime-images/cable-cutter.webp'],
@@ -33,7 +38,8 @@ const CraftCore = (() => {
   const crimeToolImage=name=>crimeToolImages.get(crimeToolName(name))||null;
   function crimeToolRecipe(state,toolName){
     const lookup=crimeToolName(toolName);
-    const recipe=['sewing','weapon','chemical'].map(category=>state.recipes.find(r=>r.category===category&&r.name===lookup)).find(Boolean);
+    const names=[lookup,crimeRecipeAliases.get(lookup)].filter(Boolean);
+    const recipe=names.map(name=>['sewing','weapon','chemical'].map(category=>state.recipes.find(r=>r.category===category&&r.name===name)).find(Boolean)).find(Boolean);
     if(!recipe)return null;
     const batches=Math.ceil(crimeToolQuantity(toolName)/recipe.yield);
     return {recipe,batches,ingredients:recipe.ingredients.map(i=>({name:i.name,qty:i.qty*batches}))};
