@@ -16,13 +16,20 @@ const CraftCore = (() => {
     {id:'humane',name:'ヒューメイン',tools:['サーマイト(消費)','ハッキングUSB','ケーブルカッター','セキュリティカード１','セキュリティカード２','セキュリティカード３']}
   ];
   const crimeGroup=id=>crimeGroups.find(g=>g.id===id)||crimeGroups[0];
+  const crimeToolName=name=>name==='C4×4つ'?'C4爆薬':name.replace(/\(消費\)$/,'');
+  const crimeToolQuantity=name=>name==='C4×4つ'?4:1;
   function crimeToolRecipe(state,toolName){
-    const baseName=toolName.replace(/\(消費\)$/,'');
-    const lookup=baseName==='C4×4つ'?'C4爆薬':baseName;
+    const lookup=crimeToolName(toolName);
     const recipe=['sewing','weapon','chemical'].map(category=>state.recipes.find(r=>r.category===category&&r.name===lookup)).find(Boolean);
     if(!recipe)return null;
     const batches=toolName==='C4×4つ'?Math.ceil(4/recipe.yield):1;
     return {recipe,batches,ingredients:recipe.ingredients.map(i=>({name:i.name,qty:i.qty*batches}))};
+  }
+  function crimePlanEntries(state,id){return crimeGroup(id).tools.map(name=>{const info=crimeToolRecipe(state,name);return {id:name,name,recipe:info?.recipe||null,yield:info?.recipe.yield||1,unknown:!info};});}
+  function calculateCrime(state,id){
+    const totals=new Map(),unresolved=[];
+    for(const entry of crimePlanEntries(state,id)){const qty=own(state.crimePlans?.[crimeGroup(id).id]||{},entry.id);if(!qty)continue;if(entry.unknown){unresolved.push({name:entry.name,qty});continue;}const batches=Math.ceil(qty/entry.yield);for(const ingredient of entry.recipe.ingredients)totals.set(ingredient.name,(totals.get(ingredient.name)||0)+ingredient.qty*batches);}
+    return {materials:[...totals].sort((a,b)=>a[0].localeCompare(b[0],'ja')),unresolved};
   }
   const isWeaponCategory = id => id==='weapon'||id==='gang_weapon';
   const isSewingCategory = id => id==='sewing'||id==='gang_sewing';
@@ -48,7 +55,7 @@ const CraftCore = (() => {
   const own = (obj,key) => Object.hasOwn(obj,key) ? obj[key] : 0;
   const page = id => navigationPages.find(p=>p.id===id);
   const group = id => page(id)?.group || 'craft';
-  function empty() {return {version:2,recipes:[],materials:{craft:[...defaultMaterials],drug:[]},plan:{},stock:{craft:{},drug:{}}};}
+  function empty() {return {version:2,recipes:[],materials:{craft:[...defaultMaterials],drug:[]},plan:{},crimePlans:{},stock:{craft:{},drug:{}}};}
   function normalize(raw) {
     if (!isRecord(raw) || !Array.isArray(raw.recipes) || raw.recipes.length>1000 || !isRecord(raw.plan) || !isRecord(raw.stock)) throw Error('データの形式が正しくありません');
     const legacy = raw.version === undefined || raw.version === 1;
@@ -78,6 +85,15 @@ const CraftCore = (() => {
     }
     for (const r of out.recipes) for (const i of r.ingredients) if(!out.materials[group(r.category)].includes(i.name))out.materials[group(r.category)].push(i.name);
     for (const [id,n] of Object.entries(raw.plan)) {if(!Number.isSafeInteger(n)||n<0||n>1000000)throw Error('作成希望数を確認してください');if(ids.has(id)&&n)out.plan={...out.plan,[id]:n};}
+    if(raw.crimePlans!==undefined){
+      if(!isRecord(raw.crimePlans)||Object.keys(raw.crimePlans).length>100)throw Error('各犯罪の作成プランを確認してください');
+      for(const [id,entries] of Object.entries(raw.crimePlans)){
+        if(!isRecord(entries)||Object.keys(entries).length>1000)throw Error('各犯罪の作成プランを確認してください');
+        const selected=crimeGroups.find(g=>g.id===id);if(!selected)continue;
+        const plan={};for(const [name,qty] of Object.entries(entries)){if(!Number.isSafeInteger(qty)||qty<0||qty>1000000)throw Error('各犯罪の作成希望数を確認してください');if(selected.tools.includes(name)&&qty)plan[name]=qty;}
+        out.crimePlans[id]=plan;
+      }
+    }
     for (const g of ['craft','drug']) {
       const stock=legacy?(g==='craft'?raw.stock:{}):raw.stock[g];
       if(!isRecord(stock))throw Error('所持数の形式が正しくありません');
@@ -97,6 +113,6 @@ const CraftCore = (() => {
     }
     return [...totals].sort((a,b)=>a[0].localeCompare(b[0],'ja'));
   }
-  return {pages,navigationPages,isCrimeGuide,crimeGroups,crimeGroup,crimeToolRecipe,isWeaponCategory,isSewingCategory,sewingGroups,sewingGroupOf,weaponGroups,weaponGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
+  return {pages,navigationPages,isCrimeGuide,crimeGroups,crimeGroup,crimeToolName,crimeToolQuantity,crimeToolRecipe,crimePlanEntries,calculateCrime,isWeaponCategory,isSewingCategory,sewingGroups,sewingGroupOf,weaponGroups,weaponGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports=CraftCore;
