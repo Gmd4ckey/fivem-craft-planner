@@ -21,7 +21,7 @@ function renderNavigation(){
   $('#sewing-groups').setAttribute('aria-label',current().name+'の分類');
   $('#weapon-filter').hidden=!C.isWeaponCategory(active);
   $('#weapon-groups').innerHTML=C.isWeaponCategory(active)?C.weaponGroups.map(g=>`<button type="button" data-weapon-group="${g.id}" aria-pressed="${weaponGroup===g.id}">${g.name}<span class="badge">${C.recipesFor(state,active,g.id).length}</span></button>`).join(''):'';
-  $('#plan-note').textContent=C.isWeaponCategory(active)?'武器の4分類をまとめて計算します。分類を切り替えてもプランは残ります。':C.isSewingCategory(active)?'犯罪道具・アタッチメントをまとめて計算します。分類を切り替えてもプランは残ります。':'このページの完成品だけを計算します。切り替えてもプランは残ります。';
+  $('#plan-note').textContent=C.isWeaponCategory(active)?'武器の4分類をまとめて計算します。分類を切り替えてもプランは残ります。':C.isSewingCategory(active)?C.sewingGroups.map(g=>g.name).join('・')+'をまとめて計算します。分類を切り替えてもプランは残ります。':'このページの完成品だけを計算します。切り替えてもプランは残ります。';
   $('#search').placeholder=activeSubgroup()?currentListName()+'を検索…':'このページの完成品を検索…';
 }
 function renderRecipes(){
