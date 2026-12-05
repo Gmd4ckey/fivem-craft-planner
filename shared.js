@@ -1,6 +1,6 @@
 'use strict';
 window.CraftShare=(()=>{
-  const $=s=>document.querySelector(s),href=(page,subgroup)=>'#'+page+(CraftCore.isSewingCategory(page)&&subgroup!=='crime'&&CraftCore.sewingGroups.some(g=>g.id===subgroup)?'/'+subgroup:CraftCore.isWeaponCategory(page)&&subgroup!=='melee'&&CraftCore.weaponGroups.some(g=>g.id===subgroup)?'/'+subgroup:''),page=()=>CraftCore.route(location.hash).category;
+  const $=s=>document.querySelector(s),href=(page,subgroup)=>'#'+page+(CraftCore.isCrimeGuide(page)&&CraftCore.crimeGroups.some(g=>g.id===subgroup)?'/'+subgroup:CraftCore.isSewingCategory(page)&&subgroup!=='crime'&&CraftCore.sewingGroups.some(g=>g.id===subgroup)?'/'+subgroup:CraftCore.isWeaponCategory(page)&&subgroup!=='melee'&&CraftCore.weaponGroups.some(g=>g.id===subgroup)?'/'+subgroup:''),page=()=>CraftCore.route(location.hash).category;
   let ready=false,busy=false,failure=false,conflict=false,revision=0,baseline='',pending=null;
   const catalog=state=>({recipes:state.recipes,materials:state.materials});
   function fingerprint(value){return JSON.stringify(CraftCore.normalize({version:2,recipes:value.recipes,materials:value.materials,plan:{},stock:{craft:{},drug:{}}}));}
@@ -39,7 +39,7 @@ window.CraftShare=(()=>{
   function toDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});}
   window.addEventListener('DOMContentLoaded',async()=>{
     await window.CraftApp.ready;
-    $('#share-link').onclick=()=>{const selected=CraftCore.route(location.hash);$('#share-url').value=new URL('./',location.href).href+href(page(),CraftCore.isWeaponCategory(page())?selected.weaponGroup:selected.sewingGroup);$('#link-dialog').showModal();};
+    $('#share-link').onclick=()=>{const selected=CraftCore.route(location.hash);$('#share-url').value=new URL('./',location.href).href+href(page(),CraftCore.isCrimeGuide(page())?selected.crimeGroup:CraftCore.isWeaponCategory(page())?selected.weaponGroup:selected.sewingGroup);$('#link-dialog').showModal();};
     $('#close-link').onclick=()=>$('#link-dialog').close();
     $('#copy-link').onclick=async()=>{try{await navigator.clipboard.writeText($('#share-url').value);$('#link-copy-status').textContent='URLをコピーしました';}catch(e){$('#share-url').focus();$('#share-url').select();$('#link-copy-status').textContent='URLを選択しました。Ctrl+Cでコピーできます。';}};
     $('#sync-retry').onclick=()=>pending?flush():load();$('#sync-reload').onclick=()=>load(true);

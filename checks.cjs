@@ -17,6 +17,10 @@ const armor=C.empty();armor.recipes=[{id:'armor-single',category:'sewing',sewing
 const armorNormalized=C.normalize(JSON.parse(JSON.stringify(armor)));assert.equal(C.recipesFor(armorNormalized,'sewing','armor').length,2);assert.equal(C.recipesFor(armorNormalized,'sewing','crime').length,0);assert.deepEqual(new Map(C.calculate(armorNormalized,'sewing')),new Map([['スティール',105],['プラスチック',147],['布',105]]));assert.equal(C.route('#sewing/armor').sewingGroup,'armor');assert.equal(C.route('#gang_sewing/armor').sewingGroup,'armor');
 const shareContext={window:{addEventListener(){}},CraftCore:C,CraftTransport:{imageUrl:x=>x}};vm.createContext(shareContext);vm.runInContext(fs.readFileSync(web+'shared.js','utf8'),shareContext);assert.equal(shareContext.window.CraftShare.href('sewing','armor'),'#sewing/armor');assert.equal(shareContext.window.CraftShare.href('sewing','unknown'),'#sewing');
 assert.equal(C.route('#unknown').category,'weapon');
+assert.equal(C.navigationPages.at(-1).id,'crimes');assert.equal(C.navigationPages.at(-2).id,'gang_sewing');
+assert.equal(C.route('#crimes/casino').crimeGroup,'casino');assert.equal(C.route('#crimes/humane').crimeGroup,'humane');assert.equal(C.route('#crimes/unknown').crimeGroup,'maze-bank');
+assert.equal(shareContext.window.CraftShare.href('crimes','humane'),'#crimes/humane');assert.equal(shareContext.window.CraftShare.href('crimes','unknown'),'#crimes');
+const referenceRecipe=C.empty();referenceRecipe.recipes=[{...s.recipes[0],category:'crimes'}];assert.throws(()=>C.normalize(referenceRecipe));assert.deepEqual(C.calculate(normalized,'crimes'),[]);
 grouped.recipes[0].sewingGroup='unknown';assert.throws(()=>C.normalize(grouped));
 const wrongCategory=C.empty();wrongCategory.recipes=[{...s.recipes[0],sewingGroup:'crime'}];assert.throws(()=>C.normalize(wrongCategory));
 const weapons=C.empty();weapons.recipes=['Knife','Pistol','SMG','Assault Rifle'].map((name,i)=>({id:'weapon-'+i,category:'weapon',name,yield:i===1?2:1,ingredients:[{name:'鉄',qty:[2,3,5,7][i]}]}));

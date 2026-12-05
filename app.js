@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const C=CraftCore,KEY='fivem-craft-v2';
-let state=C.empty(),active='weapon',sewingGroup='crime',weaponGroup='melee',editing=null,draftImage=null,imageBusy=false,imageGeneration=0;
+let state=C.empty(),active='weapon',sewingGroup='crime',weaponGroup='melee',crimeGroup='maze-bank',editing=null,draftImage=null,imageBusy=false,imageGeneration=0;
 let persistence=Promise.resolve();
 function toast(message){$('#toast').textContent=message;$('#toast').style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('#toast').style.display='none',4500);}
 function persist(){const snapshot=structuredClone(state);persistence=persistence.then(()=>CraftStorage.write(snapshot)).catch(()=>toast('自動保存できません。データを書き出して保管してください。'));}
@@ -10,7 +10,8 @@ const current=()=>C.page(active),planQty=id=>C.own(state.plan,id),stockQty=name=
 const activeSubgroup=()=>C.isWeaponCategory(active)?weaponGroup:C.isSewingCategory(active)?sewingGroup:null;
 const currentListName=()=>C.isWeaponCategory(active)?C.weaponGroups.find(g=>g.id===weaponGroup).name:C.isSewingCategory(active)?C.sewingGroups.find(g=>g.id===sewingGroup).name:current().name;
 function renderNavigation(){
-  $('#pages').innerHTML=C.pages.map(p=>`<a href="${esc(window.CraftShare?.href(p.id)||'#'+p.id)}" ${active===p.id?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${p.symbol}</span><span class="nav-title">${p.name}</span><span class="nav-count">${C.recipesFor(state,p.id).length}</span></a>`).join('');
+  const guide=C.isCrimeGuide(active);
+  $('#pages').innerHTML=C.navigationPages.map(p=>`<a href="${esc(window.CraftShare?.href(p.id)||'#'+p.id)}" ${active===p.id?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${p.symbol}</span><span class="nav-title">${p.name}</span><span class="nav-count">${C.isCrimeGuide(p.id)?C.crimeGroups.length:C.recipesFor(state,p.id).length}</span></a>`).join('');
   $('#page-heading').textContent=current().name;
   $('#page-type').textContent=active==='drug'?'DRUG CRAFT':'CRAFT';
   $('#page-description').textContent=active==='drug'?'薬物名・素材は、わかったものから登録できます。':'完成品とレシピは、このクラフトのページに登録されます。';
@@ -23,14 +24,27 @@ function renderNavigation(){
   $('#weapon-groups').innerHTML=C.isWeaponCategory(active)?C.weaponGroups.map(g=>`<button type="button" data-weapon-group="${g.id}" aria-pressed="${weaponGroup===g.id}">${g.name}<span class="badge">${C.recipesFor(state,active,g.id).length}</span></button>`).join(''):'';
   $('#plan-note').textContent=C.isWeaponCategory(active)?'武器の4分類をまとめて計算します。分類を切り替えてもプランは残ります。':C.isSewingCategory(active)?C.sewingGroups.map(g=>g.name).join('・')+'をまとめて計算します。分類を切り替えてもプランは残ります。':'このページの完成品だけを計算します。切り替えてもプランは残ります。';
   $('#search').placeholder=activeSubgroup()?currentListName()+'を検索…':'このページの完成品を検索…';
+  $('.app-shell').classList.toggle('reference-view',guide);$('.planner').hidden=guide;$('.sidebar-actions').hidden=guide;$('#new').hidden=guide;
+  $('#crime-filter').hidden=!guide;
+  $('#crime-groups').innerHTML=guide?C.crimeGroups.map(g=>`<button type="button" data-crime-group="${g.id}" aria-pressed="${crimeGroup===g.id}">${g.name}<span class="badge">${g.tools.length}</span></button>`).join(''):'';
+  $('#list-title').textContent=guide?C.crimeGroup(crimeGroup).name+'の犯罪道具':'完成品・レシピ';$('.list-hint').hidden=guide;
+  $('#search').setAttribute('aria-label',guide?'犯罪道具を検索':'完成品を検索');
+  if(guide){$('#page-type').textContent='CRIME';$('#page-description').textContent='犯罪を選ぶと、必要な犯罪道具を確認できます。';$('#search').placeholder=C.crimeGroup(crimeGroup).name+'の道具を検索…';}
+}
+function renderCrimeGuide(){
+  const selected=C.crimeGroup(crimeGroup),q=$('#search').value.trim().toLowerCase();$('#recipe-count').textContent=selected.tools.length;
+  const tools=selected.tools.filter(name=>name.toLowerCase().includes(q));
+  $('#recipes').innerHTML=tools.length?'<div class="crime-tools">'+tools.map(name=>{const lookup=name==='C4×4つ'?'C4爆薬':name.replace(/\(消費\)$/,'');const recipe=state.recipes.find(r=>r.name===lookup);return `<article class="crime-tool"><div class="recipe-icon">${recipe?.image?`<img class="recipe-image" src="${esc(window.CraftShare?.imageUrl(recipe.image)||recipe.image)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Zm-8 4.5 8 4.5 8-4.5M12 12v9"/></svg>'}</div><h3 class="crime-tool-name">${esc(name)}</h3></article>`;}).join('')+'</div>':'<div class="empty">一致する道具がありません。</div>';
 }
 function renderRecipes(){
+  if(C.isCrimeGuide(active)){renderCrimeGuide();return;}
   const recipes=C.recipesFor(state,active,activeSubgroup()),q=$('#search').value.trim().toLowerCase();$('#recipe-count').textContent=recipes.length;
   $('#recipes').innerHTML=recipes.filter(r=>r.name.toLowerCase().includes(q)).map(r=>`<article class="recipe"><div class="recipe-summary"><div class="recipe-icon">${r.image?`<img class="recipe-image" src="${esc(window.CraftShare?.imageUrl(r.image)||r.image)}" alt="${esc(r.name)}" loading="lazy">`:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Zm-8 4.5 8 4.5 8-4.5M12 12v9"/></svg>'}</div><div class="recipe-main"><h3 class="recipe-name">${esc(r.name)}</h3><p class="recipe-caption">1回で ${r.yield.toLocaleString()}個 <span>·</span> 必要熟練度 ${r.minSkill==null?'未設定':r.minSkill.toLocaleString()}</p></div><button type="button" class="recipe-add" data-add="${esc(r.id)}" aria-label="${esc(r.name)}をプランに追加" title="プランに追加">＋</button></div><details class="recipe-info"><summary>素材・クラフト情報<span>${r.ingredients.length}種類</span></summary><div class="recipe-info-body"><dl class="recipe-meta"><div><dt>必要熟練度</dt><dd>${r.minSkill==null?'未設定':r.minSkill.toLocaleString()}</dd></div><div><dt>労力（1回）</dt><dd>${r.labor==null?'未設定':r.labor.toLocaleString()}</dd></div><div><dt>価格（1回）</dt><dd>${r.price==null?'未設定':'$'+r.price.toLocaleString('en-US',{maximumFractionDigits:2})}</dd></div></dl><div class="recipe-details">1回で ${r.yield.toLocaleString()}個作成<br>${r.ingredients.map(i=>`${esc(i.name)} × ${i.qty.toLocaleString()}`).join(' ／ ')}</div><button type="button" class="text recipe-edit" data-edit="${esc(r.id)}">編集</button></div></details></article>`).join('')||`<div class="empty">${recipes.length?'一致する完成品がありません。':`${esc(currentListName())}の完成品は未登録です。<br>「完成品を登録」から、名前と素材を追加してください。`}</div>`;
   window.CraftShare?.controls();
 }
 
 function renderPlan(){
+  if(C.isCrimeGuide(active))return;
   const recipes=C.recipesFor(state,active).filter(r=>planQty(r.id)>0);$('#plan-count').textContent=recipes.length;$('#plan-total').textContent=recipes.reduce((sum,r)=>sum+planQty(r.id),0).toLocaleString()+'個';$('#clear').disabled=!recipes.length;
   $('#plan').innerHTML=recipes.map(r=>{const q=planQty(r.id),b=Math.ceil(q/r.yield);return `<div class="plan-row"><div class="plan-item"><div class="plan-item-heading"><button type="button" class="plan-remove" data-remove="${esc(r.id)}" aria-label="${esc(r.name)}をプランから削除">×</button><span class="plan-item-name">${esc(r.name)}</span></div><span class="sub">${b.toLocaleString()}回クラフト · ${(b*r.yield).toLocaleString()}個完成${b*r.yield>q?'（余り '+(b*r.yield-q).toLocaleString()+'個）':''}</span></div><label class="quantity-label">作成希望数<input type="number" aria-label="${esc(r.name)}の作成希望数" data-qty="${esc(r.id)}" value="${q}" min="1" max="1000000" step="1"></label></div>`;}).join('')||'<div class="empty">作成プランは空です。<br>完成品を登録して、プランに追加しましょう。</div>';
   renderMaterials();
@@ -41,10 +55,11 @@ function renderMaterials(){
   $('#missing-count').textContent=rows.filter(([n,q])=>q>stockQty(n)).length;
 }
 function render(){renderNavigation();renderRecipes();renderPlan();window.CraftShare?.controls();}
-function navigate(){const requested=C.route(location.hash);active=requested.category;sewingGroup=requested.sewingGroup;weaponGroup=requested.weaponGroup;$('#search').value='';render();}
+function navigate(){const requested=C.route(location.hash);active=requested.category;sewingGroup=requested.sewingGroup;weaponGroup=requested.weaponGroup;crimeGroup=requested.crimeGroup||'maze-bank';$('#search').value='';render();}
 window.addEventListener('hashchange',navigate);
 $('#sewing-groups').onclick=e=>{const button=e.target.closest('button[data-sewing-group]');if(button)location.hash=window.CraftShare?.href(active,button.dataset.sewingGroup)||(active+'/'+button.dataset.sewingGroup);};
 $('#weapon-groups').onclick=e=>{const button=e.target.closest('button[data-weapon-group]');if(button)location.hash=window.CraftShare?.href(active,button.dataset.weaponGroup)||(active+'/'+button.dataset.weaponGroup);};
+$('#crime-groups').onclick=e=>{const button=e.target.closest('button[data-crime-group]');if(button)location.hash=window.CraftShare?.href(active,button.dataset.crimeGroup)||('crimes/'+button.dataset.crimeGroup);};
 $('#search').oninput=renderRecipes;
 $('#recipes').onclick=e=>{const id=e.target.dataset.add;if(id){state.plan={...state.plan,[id]:Math.min(1000000,planQty(id)+1)};save();renderPlan();}if(e.target.dataset.edit)openEditor(e.target.dataset.edit);};
 $('#plan').onclick=e=>{const id=e.target.dataset.remove;if(id){delete state.plan[id];save();renderPlan();}};

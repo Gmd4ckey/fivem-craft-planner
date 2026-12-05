@@ -8,6 +8,14 @@ const CraftCore = (() => {
     {id:'gang_weapon',name:'ギャング武器クラフト',group:'craft',symbol:'⚒'},
     {id:'gang_sewing',name:'ギャング手芸クラフト',group:'craft',symbol:'✂'}
   ];
+  const navigationPages=[...pages,{id:'crimes',name:'各犯罪',group:'craft',symbol:'◇'}];
+  const isCrimeGuide=id=>id==='crimes';
+  const crimeGroups=[
+    {id:'maze-bank',name:'メイズバンク',tools:['バッグ','ケーブルカッター','ハッキングUSB','複合化されたハッキングデバイス','爆薬','タイマー式C4爆弾','金庫用高性能ロックピック','メイズバンク金庫カード']},
+    {id:'casino',name:'カジノ',tools:['バッグ','ケーブルカッター','高度な複合化ツール','サーマルドリル','サーマイト','C4×4つ','飛び出しナイフ','焼き入れドリル','強化された複合化ツール','ガラスカッター']},
+    {id:'humane',name:'ヒューメイン',tools:['サーマイト(消費)','ハッキングUSB','ケーブルカッター','セキュリティカード１','セキュリティカード２','セキュリティカード３']}
+  ];
+  const crimeGroup=id=>crimeGroups.find(g=>g.id===id)||crimeGroups[0];
   const isWeaponCategory = id => id==='weapon'||id==='gang_weapon';
   const isSewingCategory = id => id==='sewing'||id==='gang_sewing';
   const defaultMaterials = ['ピストルボディ','SMGボディ','ライフルボディ','ストックパーツ','トリガーパーツ','スティール','ゴム','鉄くず','鉄','アルミニウム','プラスチック','ガラス','銅','布','ウール','カーボン','エレクトロニックキット','サーマイト','クリプトスティック','ロックピック','シルバーインゴット','Trojan USB','C4爆薬','ガンパウダー','動物の皮','ドリル','高度な復号化ツール','高度なドリル','木炭','硫黄'];
@@ -23,13 +31,14 @@ const CraftCore = (() => {
   const weaponGroupOf = recipe => recipe.weaponGroup || weaponDefaults.get(recipe.name.trim()) || 'melee';
   function route(hash) {
     const [id,subgroup]=hash.replace(/^#/,'').split('/');
+    if(isCrimeGuide(id))return {category:id,sewingGroup:'crime',weaponGroup:'melee',crimeGroup:crimeGroup(subgroup).id};
     return {category:page(id)?id:'weapon',sewingGroup:isSewingCategory(id)&&sewingGroups.some(g=>g.id===subgroup)?subgroup:'crime',weaponGroup:isWeaponCategory(id)&&weaponGroups.some(g=>g.id===subgroup)?subgroup:'melee'};
   }
   const isRecord = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   const count = n => Number.isSafeInteger(n) && n >= 1 && n <= 1000000;
   const name = x => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 100;
   const own = (obj,key) => Object.hasOwn(obj,key) ? obj[key] : 0;
-  const page = id => pages.find(p=>p.id===id);
+  const page = id => navigationPages.find(p=>p.id===id);
   const group = id => page(id)?.group || 'craft';
   function empty() {return {version:2,recipes:[],materials:{craft:[...defaultMaterials],drug:[]},plan:{},stock:{craft:{},drug:{}}};}
   function normalize(raw) {
@@ -41,7 +50,7 @@ const CraftCore = (() => {
       if (legacy && r && ((r.id==='sample-kit' && r.name==='修理キット（サンプル）') || (r.id==='sample-parts' && r.name==='機械部品（サンプル）'))) continue;
       if (!isRecord(r)||typeof r.id!=='string'||!r.id||r.id.length>150||ids.has(r.id)||!name(r.name)||!count(r.yield)||!Array.isArray(r.ingredients)||!r.ingredients.length||r.ingredients.length>200) throw Error('完成品・レシピを確認してください');
       const category=legacy?'weapon':r.category;
-      if (!page(category)) throw Error('レシピの登録先ページが不明です');
+      if (!pages.some(p=>p.id===category)) throw Error('レシピの登録先ページが不明です');
       if(r.sewingGroup!==undefined&&(!isSewingCategory(category)||!sewingGroups.some(g=>g.id===r.sewingGroup)))throw Error('手芸クラフトの分類を確認してください');
       if(r.weaponGroup!==undefined&&(!isWeaponCategory(category)||!weaponGroups.some(g=>g.id===r.weaponGroup)))throw Error('武器クラフトの分類を確認してください');
       const ingredients=r.ingredients.map(i=>{if(!isRecord(i)||!name(i.name)||!count(i.qty))throw Error('素材名・必要数を確認してください');return {name:i.name.trim(),qty:i.qty};});
@@ -80,6 +89,6 @@ const CraftCore = (() => {
     }
     return [...totals].sort((a,b)=>a[0].localeCompare(b[0],'ja'));
   }
-  return {pages,isWeaponCategory,isSewingCategory,sewingGroups,sewingGroupOf,weaponGroups,weaponGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
+  return {pages,navigationPages,isCrimeGuide,crimeGroups,crimeGroup,isWeaponCategory,isSewingCategory,sewingGroups,sewingGroupOf,weaponGroups,weaponGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports=CraftCore;
