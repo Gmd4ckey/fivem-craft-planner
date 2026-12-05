@@ -16,6 +16,14 @@ const CraftCore = (() => {
     {id:'humane',name:'ヒューメイン',tools:['サーマイト(消費)','ハッキングUSB','ケーブルカッター','セキュリティカード１','セキュリティカード２','セキュリティカード３']}
   ];
   const crimeGroup=id=>crimeGroups.find(g=>g.id===id)||crimeGroups[0];
+  function crimeToolRecipe(state,toolName){
+    const baseName=toolName.replace(/\(消費\)$/,'');
+    const lookup=baseName==='C4×4つ'?'C4爆薬':baseName;
+    const recipe=['sewing','weapon','chemical'].map(category=>state.recipes.find(r=>r.category===category&&r.name===lookup)).find(Boolean);
+    if(!recipe)return null;
+    const batches=toolName==='C4×4つ'?Math.ceil(4/recipe.yield):1;
+    return {recipe,batches,ingredients:recipe.ingredients.map(i=>({name:i.name,qty:i.qty*batches}))};
+  }
   const isWeaponCategory = id => id==='weapon'||id==='gang_weapon';
   const isSewingCategory = id => id==='sewing'||id==='gang_sewing';
   const defaultMaterials = ['ピストルボディ','SMGボディ','ライフルボディ','ストックパーツ','トリガーパーツ','スティール','ゴム','鉄くず','鉄','アルミニウム','プラスチック','ガラス','銅','布','ウール','カーボン','エレクトロニックキット','サーマイト','クリプトスティック','ロックピック','シルバーインゴット','Trojan USB','C4爆薬','ガンパウダー','動物の皮','ドリル','高度な復号化ツール','高度なドリル','木炭','硫黄'];
@@ -89,6 +97,6 @@ const CraftCore = (() => {
     }
     return [...totals].sort((a,b)=>a[0].localeCompare(b[0],'ja'));
   }
-  return {pages,navigationPages,isCrimeGuide,crimeGroups,crimeGroup,isWeaponCategory,isSewingCategory,sewingGroups,sewingGroupOf,weaponGroups,weaponGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
+  return {pages,navigationPages,isCrimeGuide,crimeGroups,crimeGroup,crimeToolRecipe,isWeaponCategory,isSewingCategory,sewingGroups,sewingGroupOf,weaponGroups,weaponGroupOf,route,defaultMaterials,empty,normalize,recipesFor,calculate,page,group,own};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports=CraftCore;

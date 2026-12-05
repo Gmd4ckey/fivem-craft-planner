@@ -29,12 +29,12 @@ function renderNavigation(){
   $('#crime-groups').innerHTML=guide?C.crimeGroups.map(g=>`<button type="button" data-crime-group="${g.id}" aria-pressed="${crimeGroup===g.id}">${g.name}<span class="badge">${g.tools.length}</span></button>`).join(''):'';
   $('#list-title').textContent=guide?C.crimeGroup(crimeGroup).name+'の犯罪道具':'完成品・レシピ';$('.list-hint').hidden=guide;
   $('#search').setAttribute('aria-label',guide?'犯罪道具を検索':'完成品を検索');
-  if(guide){$('#page-type').textContent='CRIME';$('#page-description').textContent='犯罪を選ぶと、必要な犯罪道具を確認できます。';$('#search').placeholder=C.crimeGroup(crimeGroup).name+'の道具を検索…';}
+  if(guide){$('#page-type').textContent='CRIME';$('#page-description').textContent='犯罪を選ぶと、必要な道具と登録済みのクラフト素材を確認できます。';$('#search').placeholder=C.crimeGroup(crimeGroup).name+'の道具を検索…';}
 }
 function renderCrimeGuide(){
   const selected=C.crimeGroup(crimeGroup),q=$('#search').value.trim().toLowerCase();$('#recipe-count').textContent=selected.tools.length;
   const tools=selected.tools.filter(name=>name.toLowerCase().includes(q));
-  $('#recipes').innerHTML=tools.length?'<div class="crime-tools">'+tools.map(name=>{const lookup=name==='C4×4つ'?'C4爆薬':name.replace(/\(消費\)$/,'');const recipe=state.recipes.find(r=>r.name===lookup);return `<article class="crime-tool"><div class="recipe-icon">${recipe?.image?`<img class="recipe-image" src="${esc(window.CraftShare?.imageUrl(recipe.image)||recipe.image)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Zm-8 4.5 8 4.5 8-4.5M12 12v9"/></svg>'}</div><h3 class="crime-tool-name">${esc(name)}</h3></article>`;}).join('')+'</div>':'<div class="empty">一致する道具がありません。</div>';
+  $('#recipes').innerHTML=tools.length?'<div class="crime-tools">'+tools.map(name=>{const info=C.crimeToolRecipe(state,name),recipe=info?.recipe;return `<article class="crime-tool crime-tool-with-materials"><div class="crime-tool-heading"><div class="recipe-icon">${recipe?.image?`<img class="recipe-image" src="${esc(window.CraftShare?.imageUrl(recipe.image)||recipe.image)}" alt="" loading="lazy">`:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Zm-8 4.5 8 4.5 8-4.5M12 12v9"/></svg>'}</div><h3 class="crime-tool-name">${esc(name)}</h3></div><div class="crime-tool-materials">${info?`<p class="crime-material-caption">クラフト素材 <span>${info.batches.toLocaleString()}回・${(info.batches*recipe.yield).toLocaleString()}個作成分</span></p>${recipe.name!==name.replace(/\(消費\)$/,'')?`<p class="crime-material-source">登録レシピ：${esc(recipe.name)}</p>`:''}<ul class="crime-ingredients">${info.ingredients.map(i=>`<li><span>${esc(i.name)}</span><strong>× ${i.qty.toLocaleString()}</strong></li>`).join('')}</ul>`:'<p class="crime-material-missing">クラフト素材は未登録です。</p>'}</div></article>`;}).join('')+'</div>':'<div class="empty">一致する道具がありません。</div>';
 }
 function renderRecipes(){
   if(C.isCrimeGuide(active)){renderCrimeGuide();return;}
