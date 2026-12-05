@@ -30,6 +30,13 @@ assert.deepEqual(C.calculateCrime(crimeSaved,'casino'),{materials:[['ゴム',18]
 const missingCrimeRecipe=C.normalize({...crimeSaved,recipes:crimeSaved.recipes.filter(r=>r.id!=='guide-c4')});assert.equal(missingCrimeRecipe.crimePlans.casino['C4×4つ'],4);assert(C.calculateCrime(missingCrimeRecipe,'casino').unresolved.some(r=>r.name==='C4×4つ'&&r.qty===4));
 const oldCrimeBackup=JSON.parse(JSON.stringify(crimeSaved));delete oldCrimeBackup.crimePlans;assert.deepEqual(C.normalize(oldCrimeBackup).crimePlans,{});assert.equal(C.normalize(oldCrimeBackup).plan['guide-bag'],5);
 for(const invalidQty of [-1,1.5,'2']){const invalid=JSON.parse(JSON.stringify(crimeSaved));invalid.crimePlans.casino['バッグ']=invalidQty;assert.throws(()=>C.normalize(invalid));}
+const cardPlan=C.empty();
+for(const [group,label,name] of [['maze-bank','メイズバング金庫カード×2つ','メイズバング金庫カード'],['casino','カジノセキュリティカード×2つ','カジノセキュリティカード']]){
+ assert(C.crimeGroup(group).tools.includes(label));assert.equal(C.crimeToolQuantity(label),2);assert.equal(C.crimeToolName(label),name);
+ cardPlan.crimePlans[group]={[label]:2};const saved=C.normalize(JSON.parse(JSON.stringify(cardPlan)));assert.equal(saved.crimePlans[group][label],2);assert.deepEqual(C.calculateCrime(saved,group),{materials:[],unresolved:[{name:label,qty:2}]});
+ cardPlan.recipes.push({id:'card-'+group,category:'sewing',name,yield:2,ingredients:[{name:'プラスチック',qty:3}]});assert.equal(C.crimeToolRecipe(cardPlan,label).batches,1);assert.deepEqual(C.calculateCrime(C.normalize(cardPlan),group),{materials:[['プラスチック',3]],unresolved:[]});
+}
+const oldCardPlan=C.empty();oldCardPlan.crimePlans={'maze-bank':{'メイズバンク金庫カード':3}};assert.equal(C.normalize(oldCardPlan).crimePlans['maze-bank']['メイズバング金庫カード×2つ'],3);assert(!C.crimeGroup('maze-bank').tools.includes('メイズバンク金庫カード'));
 grouped.recipes[0].sewingGroup='unknown';assert.throws(()=>C.normalize(grouped));
 const wrongCategory=C.empty();wrongCategory.recipes=[{...s.recipes[0],sewingGroup:'crime'}];assert.throws(()=>C.normalize(wrongCategory));
 const weapons=C.empty();weapons.recipes=['Knife','Pistol','SMG','Assault Rifle'].map((name,i)=>({id:'weapon-'+i,category:'weapon',name,yield:i===1?2:1,ingredients:[{name:'鉄',qty:[2,3,5,7][i]}]}));

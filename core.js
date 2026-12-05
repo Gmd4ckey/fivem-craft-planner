@@ -11,18 +11,18 @@ const CraftCore = (() => {
   const navigationPages=[...pages,{id:'crimes',name:'各犯罪',group:'craft',symbol:'◇'}];
   const isCrimeGuide=id=>id==='crimes';
   const crimeGroups=[
-    {id:'maze-bank',name:'メイズバンク',tools:['バッグ','ケーブルカッター','ハッキングUSB','複合化されたハッキングデバイス','爆薬','タイマー式C4爆弾','金庫用高性能ロックピック','メイズバンク金庫カード']},
-    {id:'casino',name:'カジノ',tools:['バッグ','ケーブルカッター','高度な複合化ツール','サーマルドリル','サーマイト','C4×4つ','飛び出しナイフ','焼き入れドリル','強化された複合化ツール','ガラスカッター']},
+    {id:'maze-bank',name:'メイズバンク',tools:['バッグ','ケーブルカッター','ハッキングUSB','複合化されたハッキングデバイス','爆薬','タイマー式C4爆弾','金庫用高性能ロックピック','メイズバング金庫カード×2つ']},
+    {id:'casino',name:'カジノ',tools:['バッグ','ケーブルカッター','高度な複合化ツール','サーマルドリル','サーマイト','C4×4つ','飛び出しナイフ','焼き入れドリル','強化された複合化ツール','ガラスカッター','カジノセキュリティカード×2つ']},
     {id:'humane',name:'ヒューメイン',tools:['サーマイト(消費)','ハッキングUSB','ケーブルカッター','セキュリティカード１','セキュリティカード２','セキュリティカード３']}
   ];
   const crimeGroup=id=>crimeGroups.find(g=>g.id===id)||crimeGroups[0];
-  const crimeToolName=name=>name==='C4×4つ'?'C4爆薬':name.replace(/\(消費\)$/,'');
-  const crimeToolQuantity=name=>name==='C4×4つ'?4:1;
+  const crimeToolName=name=>name==='C4×4つ'?'C4爆薬':name.replace(/×2つ$|\(消費\)$/,'');
+  const crimeToolQuantity=name=>name==='C4×4つ'?4:name.endsWith('×2つ')?2:1;
   function crimeToolRecipe(state,toolName){
     const lookup=crimeToolName(toolName);
     const recipe=['sewing','weapon','chemical'].map(category=>state.recipes.find(r=>r.category===category&&r.name===lookup)).find(Boolean);
     if(!recipe)return null;
-    const batches=toolName==='C4×4つ'?Math.ceil(4/recipe.yield):1;
+    const batches=Math.ceil(crimeToolQuantity(toolName)/recipe.yield);
     return {recipe,batches,ingredients:recipe.ingredients.map(i=>({name:i.name,qty:i.qty*batches}))};
   }
   function crimePlanEntries(state,id){return crimeGroup(id).tools.map(name=>{const info=crimeToolRecipe(state,name);return {id:name,name,recipe:info?.recipe||null,yield:info?.recipe.yield||1,unknown:!info};});}
@@ -90,7 +90,7 @@ const CraftCore = (() => {
       for(const [id,entries] of Object.entries(raw.crimePlans)){
         if(!isRecord(entries)||Object.keys(entries).length>1000)throw Error('各犯罪の作成プランを確認してください');
         const selected=crimeGroups.find(g=>g.id===id);if(!selected)continue;
-        const plan={};for(const [name,qty] of Object.entries(entries)){if(!Number.isSafeInteger(qty)||qty<0||qty>1000000)throw Error('各犯罪の作成希望数を確認してください');if(selected.tools.includes(name)&&qty)plan[name]=qty;}
+        const plan={};for(const [name,qty] of Object.entries(entries)){if(!Number.isSafeInteger(qty)||qty<0||qty>1000000)throw Error('各犯罪の作成希望数を確認してください');const tool=id==='maze-bank'&&name==='メイズバンク金庫カード'?'メイズバング金庫カード×2つ':name;if(selected.tools.includes(tool)&&qty)plan[tool]=Math.min(1000000,(plan[tool]||0)+qty);}
         out.crimePlans[id]=plan;
       }
     }
