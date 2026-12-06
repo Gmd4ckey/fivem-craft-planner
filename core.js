@@ -12,16 +12,19 @@ const CraftCore = (() => {
   const isCrimeGuide=id=>id==='crimes';
   const crimeGroups=[
     {id:'maze-bank',name:'メイズバンク',tools:['バッグ','ケーブルカッター','ハッキングUSB','復号化されたハッキングデバイス','爆薬','タイマー式C4爆弾','金庫用高性能ロックピック','メイズバンク金庫カード×2つ']},
-    {id:'casino',name:'カジノ',tools:['バッグ','ケーブルカッター','高度な複合化ツール','サーマルドリル','サーマイト','C4×4つ','飛び出しナイフ','焼き入れドリル','強化された複合化ツール','ガラスカッター','カジノセキュリティカード×2つ']},
+    {id:'casino',name:'カジノ',tools:['バッグ','ケーブルカッター','高度な複合化ツール','サーマルドリル','サーマイト','C4×4つ','飛び出しナイフ','焼き入れドリル','強化された復号化ツール','ガラスカッター','カジノセキュリティカード×2つ']},
     {id:'humane',name:'ヒューメイン',tools:['サーマイト(消費)','ハッキングUSB','ケーブルカッター','セキュリティカード１','セキュリティカード２','セキュリティカード３']}
   ];
   const crimeGroup=id=>crimeGroups.find(g=>g.id===id)||crimeGroups[0];
   const crimeToolName=name=>name==='C4×4つ'?'C4爆薬':name.replace(/×2つ$|\(消費\)$/,'');
   const crimeToolQuantity=name=>name==='C4×4つ'?4:name.endsWith('×2つ')?2:1;
-  const mazeBankPlanRenames=new Map([
-    ['複合化されたハッキングデバイス','復号化されたハッキングデバイス'],
-    ['メイズバンク金庫カード','メイズバンク金庫カード×2つ'],
-    ['メイズバング金庫カード×2つ','メイズバンク金庫カード×2つ']
+  const crimePlanRenames=new Map([
+    ['maze-bank',new Map([
+      ['複合化されたハッキングデバイス','復号化されたハッキングデバイス'],
+      ['メイズバンク金庫カード','メイズバンク金庫カード×2つ'],
+      ['メイズバング金庫カード×2つ','メイズバンク金庫カード×2つ']
+    ])],
+    ['casino',new Map([['強化された複合化ツール','強化された復号化ツール']])]
   ]);
   const crimeRecipeAliases=new Map([
     ['複合化されたハッキングデバイス','復号化されたハッキングデバイス'],
@@ -114,7 +117,7 @@ const CraftCore = (() => {
       for(const [id,entries] of Object.entries(raw.crimePlans)){
         if(!isRecord(entries)||Object.keys(entries).length>1000)throw Error('各犯罪の作成プランを確認してください');
         const selected=crimeGroups.find(g=>g.id===id);if(!selected)continue;
-        const plan={};for(const [name,qty] of Object.entries(entries)){if(!Number.isSafeInteger(qty)||qty<0||qty>1000000)throw Error('各犯罪の作成希望数を確認してください');const tool=id==='maze-bank'?(mazeBankPlanRenames.get(name)||name):name;if(selected.tools.includes(tool)&&qty)plan[tool]=Math.min(1000000,(plan[tool]||0)+qty);}
+        const plan={};for(const [name,qty] of Object.entries(entries)){if(!Number.isSafeInteger(qty)||qty<0||qty>1000000)throw Error('各犯罪の作成希望数を確認してください');const tool=crimePlanRenames.get(id)?.get(name)||name;if(selected.tools.includes(tool)&&qty)plan[tool]=Math.min(1000000,(plan[tool]||0)+qty);}
         out.crimePlans[id]=plan;
       }
     }
